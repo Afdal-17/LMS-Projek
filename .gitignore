@@ -1,0 +1,11 @@
+/Backend/vendor/
+/Backend/node_modules/
+/Backend/.env
+/Backend/.env.*
+!/Backend/.env.example
+/Backend/public/storage
+/Backend/storage/*.key
+/Backend/storage/logs/
+/Backend/.phpunit.result.cache
+.DS_Store
+Thumbs.db
