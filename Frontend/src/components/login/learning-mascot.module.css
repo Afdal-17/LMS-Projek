@@ -1,0 +1,25 @@
+@keyframes wing-flap {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  50% {
+    transform: rotate(-12deg);
+  }
+}
+
+.wingLeft,
+.wingRight {
+  animation: wing-flap 1.6s ease-in-out infinite;
+  transform-box: fill-box;
+}
+
+.wingLeft {
+  transform-origin: 100% 50%;
+}
+
+.wingRight {
+  animation-delay: 80ms;
+  transform-origin: 0% 50%;
+}
