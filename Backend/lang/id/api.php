@@ -34,4 +34,21 @@ return [
         'max_attempts_reached' => 'Maksimum percobaan ujian telah tercapai.',
         'already_submitted' => 'Percobaan ujian ini sudah disubmit sebelumnya.',
     ],
+    'competency' => [
+        'not_found' => 'Kompetensi tidak ditemukan.',
+        'no_position' => 'Karyawan belum memiliki posisi, sehingga gap analysis tidak dapat dihitung.',
+    ],
+    'competency_level' => [
+        'not_found' => 'Level kompetensi tidak ditemukan.',
+    ],
+    'position' => [
+        'not_found' => 'Posisi tidak ditemukan.',
+    ],
+    'position_competency' => [
+        'not_found' => 'Syarat kompetensi posisi tidak ditemukan.',
+        'exists' => 'Kompetensi ini sudah dipersyaratkan untuk posisi tersebut.',
+    ],
+    'employee' => [
+        'not_found' => 'Karyawan tidak ditemukan.',
+    ],
 ];

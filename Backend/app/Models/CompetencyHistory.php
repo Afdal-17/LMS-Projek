@@ -9,6 +9,8 @@ class CompetencyHistory extends Model
 {
     use HasFactory;
 
+    protected $table = 'competency_history';
+
     protected $keyType = 'string';
     public $incrementing = false;
 

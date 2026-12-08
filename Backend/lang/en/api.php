@@ -34,4 +34,21 @@ return [
         'max_attempts_reached' => 'Maximum assessment attempts reached.',
         'already_submitted' => 'This assessment attempt has already been submitted.',
     ],
+    'competency' => [
+        'not_found' => 'Competency not found.',
+        'no_position' => 'Employee has no position, gap analysis cannot be computed.',
+    ],
+    'competency_level' => [
+        'not_found' => 'Competency level not found.',
+    ],
+    'position' => [
+        'not_found' => 'Position not found.',
+    ],
+    'position_competency' => [
+        'not_found' => 'Position competency requirement not found.',
+        'exists' => 'This competency is already required for the position.',
+    ],
+    'employee' => [
+        'not_found' => 'Employee not found.',
+    ],
 ];

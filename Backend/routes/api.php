@@ -219,4 +219,57 @@ Route::prefix('v1')->group(function () {
         ->middleware(['auth', 'permission:evaluation_rubric.manage']);
     Route::delete('/evaluation-rubrics/{id}', [\App\Http\Controllers\Evaluation\EvaluationRubricController::class, 'destroy'])
         ->middleware(['auth', 'permission:evaluation_rubric.manage']);
+
+    // =============================================================================
+    // Competency & Gap Analysis (FR-COMP)
+    // =============================================================================
+    // Master kompetensi
+    Route::get('/competencies', [\App\Http\Controllers\Competency\CompetencyController::class, 'index'])
+        ->middleware(['auth', 'permission:competency.view']);
+    Route::post('/competencies', [\App\Http\Controllers\Competency\CompetencyController::class, 'store'])
+        ->middleware(['auth', 'permission:competency.manage']);
+    Route::get('/competencies/{id}', [\App\Http\Controllers\Competency\CompetencyController::class, 'show'])
+        ->middleware(['auth', 'permission:competency.view']);
+    Route::patch('/competencies/{id}', [\App\Http\Controllers\Competency\CompetencyController::class, 'update'])
+        ->middleware(['auth', 'permission:competency.manage']);
+    Route::delete('/competencies/{id}', [\App\Http\Controllers\Competency\CompetencyController::class, 'destroy'])
+        ->middleware(['auth', 'permission:competency.manage']);
+
+    // Level kompetensi (nested)
+    Route::get('/competencies/{competency_id}/levels', [\App\Http\Controllers\Competency\CompetencyLevelController::class, 'index'])
+        ->middleware(['auth', 'permission:competency.view']);
+    Route::post('/competencies/{competency_id}/levels', [\App\Http\Controllers\Competency\CompetencyLevelController::class, 'store'])
+        ->middleware(['auth', 'permission:competency.manage']);
+    Route::patch('/competencies/{competency_id}/levels/{level_id}', [\App\Http\Controllers\Competency\CompetencyLevelController::class, 'update'])
+        ->middleware(['auth', 'permission:competency.manage']);
+    Route::delete('/competencies/{competency_id}/levels/{level_id}', [\App\Http\Controllers\Competency\CompetencyLevelController::class, 'destroy'])
+        ->middleware(['auth', 'permission:competency.manage']);
+
+    // Syarat kompetensi per posisi
+    Route::get('/positions/{position_id}/competencies', [\App\Http\Controllers\Competency\PositionCompetencyController::class, 'index'])
+        ->middleware(['auth', 'permission:competency.view']);
+    Route::post('/positions/{position_id}/competencies', [\App\Http\Controllers\Competency\PositionCompetencyController::class, 'store'])
+        ->middleware(['auth', 'permission:competency.manage']);
+    Route::patch('/positions/{position_id}/competencies/{id}', [\App\Http\Controllers\Competency\PositionCompetencyController::class, 'update'])
+        ->middleware(['auth', 'permission:competency.manage']);
+    Route::delete('/positions/{position_id}/competencies/{id}', [\App\Http\Controllers\Competency\PositionCompetencyController::class, 'destroy'])
+        ->middleware(['auth', 'permission:competency.manage']);
+
+    // Capaian kompetensi karyawan + riwayat
+    Route::get('/my/competencies', [\App\Http\Controllers\Competency\EmployeeCompetencyController::class, 'index'])
+        ->middleware(['auth', 'scope:personal']);
+    Route::get('/employees/{employee_id}/competencies', [\App\Http\Controllers\Competency\EmployeeCompetencyController::class, 'index'])
+        ->middleware(['auth', 'permission:competency.view']);
+    Route::put('/employees/{employee_id}/competencies/{competency_id}', [\App\Http\Controllers\Competency\EmployeeCompetencyController::class, 'upsert'])
+        ->middleware(['auth', 'permission:competency.manage']);
+    Route::get('/employees/{employee_id}/competencies/{competency_id}/history', [\App\Http\Controllers\Competency\EmployeeCompetencyController::class, 'history'])
+        ->middleware(['auth', 'permission:competency.view']);
+
+    // Gap analysis
+    Route::get('/my/competency-gap', [\App\Http\Controllers\Competency\CompetencyGapController::class, 'employeeGap'])
+        ->middleware(['auth', 'scope:personal']);
+    Route::get('/employees/{employee_id}/competency-gap', [\App\Http\Controllers\Competency\CompetencyGapController::class, 'employeeGap'])
+        ->middleware(['auth', 'permission:competency.view']);
+    Route::get('/competency-gap/summary', [\App\Http\Controllers\Competency\CompetencyGapController::class, 'summary'])
+        ->middleware(['auth', 'permission:competency.view']);
 });

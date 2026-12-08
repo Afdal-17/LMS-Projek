@@ -166,6 +166,102 @@ Content-Type: application/json
 
 ---
 
+## 📚 Course & Content (FR-CONT)
+
+| Method | Endpoint | Middleware | Deskripsi |
+|--------|----------|------------|-----------|
+| `GET` | `/courses` | `auth`, `permission:course.view` | Daftar kursus |
+| `POST` | `/courses` | `auth`, `permission:course.manage` | Buat kursus |
+| `POST` | `/courses/{id}/publish` | `auth`, `permission:course.manage` | Publikasikan kursus |
+| `POST` | `/courses/{id}/archive` | `auth`, `permission:course.manage` | Arsipkan kursus |
+| `GET` | `/courses/{course_id}/lessons` | `auth`, `permission:course.view` | Daftar lesson |
+| `POST` | `/courses/{course_id}/lessons` | `auth`, `permission:course.manage` | Buat lesson |
+| `GET` | `/lessons/{id}` | `auth`, `permission:course.view` | Detail lesson |
+| `PATCH` | `/lessons/{id}` | `auth`, `permission:course.manage` | Update lesson |
+| `POST` | `/lessons/{id}/publish` | `auth`, `permission:course.manage` | Publikasikan lesson |
+| `POST` | `/lessons/{id}/archive` | `auth`, `permission:course.manage` | Arsipkan lesson |
+| `GET` | `/lessons/{lesson_id}/materials` | `auth`, `permission:course.view` | Daftar materi |
+| `POST` | `/lessons/{lesson_id}/materials` | `auth`, `permission:course.manage` | Tambah materi |
+| `GET` | `/materials/{id}` | `auth`, `permission:course.view` | Detail materi |
+| `PATCH` | `/materials/{id}` | `auth`, `permission:course.manage` | Update materi |
+| `DELETE` | `/materials/{id}` | `auth`, `permission:course.manage` | Hapus materi |
+| `GET` | `/materials/{id}/file` | `signed` | Unduh berkas materi (signed URL) |
+| `GET` | `/my/course-progress` | `auth`, `scope:personal` | Progress kursus sendiri |
+| `GET` | `/my/course-progress/{course_id}` | `auth`, `scope:personal` | Detail progress kursus |
+| `POST` | `/my/course-progress` | `auth`, `scope:personal` | Catat progress kursus |
+| `PATCH` | `/my/course-progress/{course_id}` | `auth`, `scope:personal` | Update progress kursus |
+| `GET` | `/my/lesson-progress` | `auth`, `scope:personal` | Progress lesson sendiri |
+| `POST` | `/my/lesson-progress` | `auth`, `scope:personal` | Catat progress lesson |
+| `PATCH` | `/my/lesson-progress/{lesson_id}` | `auth`, `scope:personal` | Update progress + resume video |
+
+## 🧭 Learning Path & Assignment (FR-LP)
+
+| Method | Endpoint | Middleware | Deskripsi |
+|--------|----------|------------|-----------|
+| `GET` | `/learning-paths` | `auth`, `permission:learning_path.view` | Daftar learning path |
+| `POST` | `/learning-paths` | `auth`, `permission:learning_path.manage` | Buat learning path |
+| `GET` | `/learning-paths/{id}` | `auth`, `permission:learning_path.view` | Detail learning path |
+| `PATCH` | `/learning-paths/{id}` | `auth`, `permission:learning_path.manage` | Update learning path |
+| `POST` | `/learning-paths/{id}/activate` | `auth`, `permission:learning_path.manage` | Aktifkan path |
+| `POST` | `/learning-paths/{id}/deactivate` | `auth`, `permission:learning_path.manage` | Nonaktifkan path |
+| `GET` | `/learning-paths/{path_id}/items` | `auth`, `permission:learning_path.view` | Daftar item (urutan & prasyarat) |
+| `POST` | `/learning-paths/{path_id}/items` | `auth`, `permission:learning_path.manage` | Tambah item |
+| `PATCH` | `/learning-paths/{path_id}/items/{item_id}` | `auth`, `permission:learning_path.manage` | Update item |
+| `DELETE` | `/learning-paths/{path_id}/items/{item_id}` | `auth`, `permission:learning_path.manage` | Hapus item |
+| `GET` | `/learning-assignments` | `auth`, `scope:personal` | Daftar penugasan belajar |
+| `POST` | `/learning-assignments` | `auth`, `permission:learning_assignment.manage` | Buat penugasan |
+| `GET` | `/learning-assignments/{id}` | `auth`, `scope:personal` | Detail penugasan |
+| `PATCH` | `/learning-assignments/{id}` | `auth`, `scope:personal` | Update penugasan |
+| `DELETE` | `/learning-assignments/{id}` | `auth`, `permission:learning_assignment.manage` | Hapus penugasan |
+| `POST` | `/learning-assignments/{id}/mark-completed` | `auth`, `scope:personal` | Tandai selesai |
+
+## 🧪 Practical Evaluation (FR-PE)
+
+| Method | Endpoint | Middleware | Deskripsi |
+|--------|----------|------------|-----------|
+| `GET` | `/practical-evaluations` | `auth`, `permission:practical_evaluation.view` | Daftar evaluasi praktik |
+| `POST` | `/practical-evaluations` | `auth`, `permission:practical_evaluation.manage` | Buat evaluasi |
+| `GET` | `/practical-evaluations/{id}` | `auth`, `permission:practical_evaluation.view` | Detail evaluasi |
+| `PATCH` | `/practical-evaluations/{id}` | `auth`, `permission:practical_evaluation.manage` | Update evaluasi |
+| `DELETE` | `/practical-evaluations/{id}` | `auth`, `permission:practical_evaluation.manage` | Hapus evaluasi |
+| `POST` | `/practical-evaluations/{id}/submit` | `auth`, `permission:practical_evaluation.manage` | Submit hasil evaluasi |
+| `POST` | `/practical-evaluations/{id}/publish` | `auth`, `permission:practical_evaluation.manage` | Publikasikan hasil |
+| `POST` | `/practical-evaluations/{id}/schedule-re-evaluation` | `auth`, `permission:practical_evaluation.manage` | Jadwalkan evaluasi ulang |
+| `GET` | `/evaluation-rubrics` | `auth`, `permission:evaluation_rubric.view` | Daftar rubrik |
+| `POST` | `/evaluation-rubrics` | `auth`, `permission:evaluation_rubric.manage` | Buat rubrik |
+| `GET` | `/evaluation-rubrics/{id}` | `auth`, `permission:evaluation_rubric.view` | Detail rubrik |
+| `PATCH` | `/evaluation-rubrics/{id}` | `auth`, `permission:evaluation_rubric.manage` | Update rubrik |
+| `DELETE` | `/evaluation-rubrics/{id}` | `auth`, `permission:evaluation_rubric.manage` | Hapus rubrik |
+
+## 🎯 Competency & Gap Analysis (FR-COMP)
+
+| Method | Endpoint | Middleware | Deskripsi |
+|--------|----------|------------|-----------|
+| `GET` | `/competencies` | `auth`, `permission:competency.view` | Daftar master kompetensi (`?with_levels=1`, `?q=`) |
+| `POST` | `/competencies` | `auth`, `permission:competency.manage` | Buat kompetensi (+ level nested) |
+| `GET` | `/competencies/{id}` | `auth`, `permission:competency.view` | Detail kompetensi + level |
+| `PATCH` | `/competencies/{id}` | `auth`, `permission:competency.manage` | Update kompetensi |
+| `DELETE` | `/competencies/{id}` | `auth`, `permission:competency.manage` | Hapus kompetensi |
+| `GET` | `/competencies/{competency_id}/levels` | `auth`, `permission:competency.view` | Daftar level |
+| `POST` | `/competencies/{competency_id}/levels` | `auth`, `permission:competency.manage` | Tambah level |
+| `PATCH` | `/competencies/{competency_id}/levels/{level_id}` | `auth`, `permission:competency.manage` | Update level |
+| `DELETE` | `/competencies/{competency_id}/levels/{level_id}` | `auth`, `permission:competency.manage` | Hapus level |
+| `GET` | `/positions/{position_id}/competencies` | `auth`, `permission:competency.view` | Syarat kompetensi posisi |
+| `POST` | `/positions/{position_id}/competencies` | `auth`, `permission:competency.manage` | Tambah syarat kompetensi posisi |
+| `PATCH` | `/positions/{position_id}/competencies/{id}` | `auth`, `permission:competency.manage` | Update syarat kompetensi |
+| `DELETE` | `/positions/{position_id}/competencies/{id}` | `auth`, `permission:competency.manage` | Hapus syarat kompetensi |
+| `GET` | `/my/competencies` | `auth`, `scope:personal` | Kompetensi diri sendiri |
+| `GET` | `/employees/{employee_id}/competencies` | `auth`, `permission:competency.view` | Kompetensi karyawan |
+| `PUT` | `/employees/{employee_id}/competencies/{competency_id}` | `auth`, `permission:competency.manage` | Catat capaian (auto gap status + riwayat) |
+| `GET` | `/employees/{employee_id}/competencies/{competency_id}/history` | `auth`, `permission:competency.view` | Riwayat perubahan level |
+| `GET` | `/my/competency-gap` | `auth`, `scope:personal` | Gap analysis diri sendiri |
+| `GET` | `/employees/{employee_id}/competency-gap` | `auth`, `permission:competency.view` | Gap analysis karyawan vs posisi |
+| `GET` | `/competency-gap/summary` | `auth`, `permission:competency.view` | Ringkasan gap (`?department_id=`, `?position_id=`) |
+
+> **Gap status** hasil `PUT` capaian otomatis dihitung: `gap` (di bawah syarat), `met` (sesuai), `exceeded` (melebihi), `developing` (belum ada syarat posisi). Ringkasan menyertakan `readiness_percent` per karyawan/departemen.
+
+---
+
 ## 🔒 Data Scope (RBAC)
 
 Scope akses data di enforce di sisi **server**:
