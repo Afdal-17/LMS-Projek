@@ -150,4 +150,42 @@ Route::prefix('v1')->group(function () {
         ->middleware(['auth', 'scope:personal']);
     Route::patch('/my/lesson-progress/{lesson_id}', [\App\Http\Controllers\Learning\LessonProgressController::class, 'update'])
         ->middleware(['auth', 'scope:personal']);
+
+    // =============================================================================
+    // Learning Path & Assignment (FR-LP)
+    // =============================================================================
+    Route::get('/learning-paths', [\App\Http\Controllers\Learning\LearningPathController::class, 'index'])
+        ->middleware(['auth', 'permission:learning_path.view']);
+    Route::post('/learning-paths', [\App\Http\Controllers\Learning\LearningPathController::class, 'store'])
+        ->middleware(['auth', 'permission:learning_path.manage']);
+    Route::get('/learning-paths/{id}', [\App\Http\Controllers\Learning\LearningPathController::class, 'show'])
+        ->middleware(['auth', 'permission:learning_path.view']);
+    Route::patch('/learning-paths/{id}', [\App\Http\Controllers\Learning\LearningPathController::class, 'update'])
+        ->middleware(['auth', 'permission:learning_path.manage']);
+    Route::post('/learning-paths/{id}/activate', [\App\Http\Controllers\Learning\LearningPathController::class, 'activate'])
+        ->middleware(['auth', 'permission:learning_path.manage']);
+    Route::post('/learning-paths/{id}/deactivate', [\App\Http\Controllers\Learning\LearningPathController::class, 'deactivate'])
+        ->middleware(['auth', 'permission:learning_path.manage']);
+
+    Route::get('/learning-paths/{path_id}/items', [\App\Http\Controllers\Learning\LearningPathItemController::class, 'index'])
+        ->middleware(['auth', 'permission:learning_path.view']);
+    Route::post('/learning-paths/{path_id}/items', [\App\Http\Controllers\Learning\LearningPathItemController::class, 'store'])
+        ->middleware(['auth', 'permission:learning_path.manage']);
+    Route::patch('/learning-paths/{path_id}/items/{item_id}', [\App\Http\Controllers\Learning\LearningPathItemController::class, 'update'])
+        ->middleware(['auth', 'permission:learning_path.manage']);
+    Route::delete('/learning-paths/{path_id}/items/{item_id}', [\App\Http\Controllers\Learning\LearningPathItemController::class, 'destroy'])
+        ->middleware(['auth', 'permission:learning_path.manage']);
+
+    Route::get('/learning-assignments', [\App\Http\Controllers\Learning\LearningAssignmentController::class, 'index'])
+        ->middleware(['auth', 'scope:personal']);
+    Route::post('/learning-assignments', [\App\Http\Controllers\Learning\LearningAssignmentController::class, 'store'])
+        ->middleware(['auth', 'permission:learning_assignment.manage']);
+    Route::get('/learning-assignments/{id}', [\App\Http\Controllers\Learning\LearningAssignmentController::class, 'show'])
+        ->middleware(['auth', 'scope:personal']);
+    Route::patch('/learning-assignments/{id}', [\App\Http\Controllers\Learning\LearningAssignmentController::class, 'update'])
+        ->middleware(['auth', 'scope:personal']);
+    Route::delete('/learning-assignments/{id}', [\App\Http\Controllers\Learning\LearningAssignmentController::class, 'destroy'])
+        ->middleware(['auth', 'permission:learning_assignment.manage']);
+    Route::post('/learning-assignments/{id}/mark-completed', [\App\Http\Controllers\Learning\LearningAssignmentController::class, 'markCompleted'])
+        ->middleware(['auth', 'scope:personal']);
 });
