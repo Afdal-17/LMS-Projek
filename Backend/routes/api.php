@@ -95,4 +95,59 @@ Route::prefix('v1')->group(function () {
         ->middleware(['auth', 'scope:personal']);
     Route::post('/assessment-attempts/{attemptId}/submit', [\App\Http\Controllers\Assessment\AssessmentController::class, 'submit'])
         ->middleware(['auth', 'scope:personal']);
+
+    // =============================================================================
+    // Course & Content Management (FR-CONT)
+    // =============================================================================
+    Route::get('/courses', [\App\Http\Controllers\Learning\CourseController::class, 'index'])
+        ->middleware(['auth', 'permission:course.view']);
+    Route::post('/courses', [\App\Http\Controllers\Learning\CourseController::class, 'store'])
+        ->middleware(['auth', 'permission:course.manage']);
+    Route::post('/courses/{id}/publish', [\App\Http\Controllers\Learning\CourseController::class, 'publish'])
+        ->middleware(['auth', 'permission:course.manage']);
+    Route::post('/courses/{id}/archive', [\App\Http\Controllers\Learning\CourseController::class, 'archive'])
+        ->middleware(['auth', 'permission:course.manage']);
+
+    Route::get('/courses/{course_id}/lessons', [\App\Http\Controllers\Learning\LessonController::class, 'index'])
+        ->middleware(['auth', 'permission:course.view']);
+    Route::post('/courses/{course_id}/lessons', [\App\Http\Controllers\Learning\LessonController::class, 'store'])
+        ->middleware(['auth', 'permission:course.manage']);
+    Route::get('/lessons/{id}', [\App\Http\Controllers\Learning\LessonController::class, 'show'])
+        ->middleware(['auth', 'permission:course.view']);
+    Route::patch('/lessons/{id}', [\App\Http\Controllers\Learning\LessonController::class, 'update'])
+        ->middleware(['auth', 'permission:course.manage']);
+    Route::post('/lessons/{id}/publish', [\App\Http\Controllers\Learning\LessonController::class, 'publish'])
+        ->middleware(['auth', 'permission:course.manage']);
+    Route::post('/lessons/{id}/archive', [\App\Http\Controllers\Learning\LessonController::class, 'archive'])
+        ->middleware(['auth', 'permission:course.manage']);
+
+    Route::get('/lessons/{lesson_id}/materials', [\App\Http\Controllers\Learning\LearningMaterialController::class, 'index'])
+        ->middleware(['auth', 'permission:course.view']);
+    Route::post('/lessons/{lesson_id}/materials', [\App\Http\Controllers\Learning\LearningMaterialController::class, 'store'])
+        ->middleware(['auth', 'permission:course.manage']);
+    Route::get('/materials/{id}', [\App\Http\Controllers\Learning\LearningMaterialController::class, 'show'])
+        ->middleware(['auth', 'permission:course.view']);
+    Route::patch('/materials/{id}', [\App\Http\Controllers\Learning\LearningMaterialController::class, 'update'])
+        ->middleware(['auth', 'permission:course.manage']);
+    Route::delete('/materials/{id}', [\App\Http\Controllers\Learning\LearningMaterialController::class, 'destroy'])
+        ->middleware(['auth', 'permission:course.manage']);
+    Route::get('/materials/{id}/file', [\App\Http\Controllers\Learning\LearningMaterialController::class, 'file'])
+        ->name('materials.file')
+        ->middleware(['auth', 'signed', 'permission:course.view']);
+
+    Route::get('/my/course-progress', [\App\Http\Controllers\Learning\CourseProgressController::class, 'index'])
+        ->middleware(['auth', 'scope:personal']);
+    Route::get('/my/course-progress/{course_id}', [\App\Http\Controllers\Learning\CourseProgressController::class, 'show'])
+        ->middleware(['auth', 'scope:personal']);
+    Route::post('/my/course-progress', [\App\Http\Controllers\Learning\CourseProgressController::class, 'store'])
+        ->middleware(['auth', 'scope:personal']);
+    Route::patch('/my/course-progress/{course_id}', [\App\Http\Controllers\Learning\CourseProgressController::class, 'update'])
+        ->middleware(['auth', 'scope:personal']);
+
+    Route::get('/my/lesson-progress', [\App\Http\Controllers\Learning\LessonProgressController::class, 'index'])
+        ->middleware(['auth', 'scope:personal']);
+    Route::post('/my/lesson-progress', [\App\Http\Controllers\Learning\LessonProgressController::class, 'store'])
+        ->middleware(['auth', 'scope:personal']);
+    Route::patch('/my/lesson-progress/{lesson_id}', [\App\Http\Controllers\Learning\LessonProgressController::class, 'update'])
+        ->middleware(['auth', 'scope:personal']);
 });
