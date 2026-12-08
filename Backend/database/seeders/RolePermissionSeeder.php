@@ -45,6 +45,17 @@ class RolePermissionSeeder extends Seeder
             ['code' => 'learning.view_assignments', 'module' => 'learning', 'description' => 'Melihat penugasan belajar'],
             ['code' => 'learning.manage_assignments', 'module' => 'learning', 'description' => 'Mengelola penugasan belajar'],
 
+            ['code' => 'course.view', 'module' => 'learning', 'description' => 'Melihat kursus dan konten'],
+            ['code' => 'course.manage', 'module' => 'learning', 'description' => 'Mengelola kursus dan konten'],
+            ['code' => 'learning_path.view', 'module' => 'learning', 'description' => 'Melihat learning path'],
+            ['code' => 'learning_path.manage', 'module' => 'learning', 'description' => 'Mengelola learning path'],
+            ['code' => 'learning_assignment.manage', 'module' => 'learning', 'description' => 'Mengelola penugasan belajar'],
+
+            ['code' => 'practical_evaluation.view', 'module' => 'competency', 'description' => 'Melihat evaluasi praktik'],
+            ['code' => 'practical_evaluation.manage', 'module' => 'competency', 'description' => 'Mengelola evaluasi praktik'],
+            ['code' => 'evaluation_rubric.view', 'module' => 'competency', 'description' => 'Melihat rubrik evaluasi'],
+            ['code' => 'evaluation_rubric.manage', 'module' => 'competency', 'description' => 'Mengelola rubrik evaluasi'],
+
             ['code' => 'assessment.take', 'module' => 'assessment', 'description' => 'Mengerjakan asesmen'],
             ['code' => 'assessment.manage', 'module' => 'assessment', 'description' => 'Mengelola asesmen'],
 
@@ -83,6 +94,8 @@ class RolePermissionSeeder extends Seeder
                 'org.view_departments', 'org.view_positions', 'org.view_employees', 'org.manage_employees',
                 'sop.view', 'sop.acknowledge', 'sop.manage',
                 'learning.view_courses', 'learning.view_paths', 'learning.view_assignments', 'learning.manage_assignments',
+                'course.view', 'course.manage', 'learning_path.view', 'learning_path.manage', 'learning_assignment.manage',
+                'practical_evaluation.view', 'practical_evaluation.manage', 'evaluation_rubric.view', 'evaluation_rubric.manage',
                 'assessment.take', 'assessment.manage',
                 'competency.view_team', 'competency.evaluate',
                 'certificate.view_own', 'certificate.manage',
@@ -96,6 +109,8 @@ class RolePermissionSeeder extends Seeder
                 'org.view_departments', 'org.view_positions', 'org.view_employees',
                 'sop.view', 'sop.acknowledge',
                 'learning.view_courses', 'learning.view_paths', 'learning.view_assignments',
+                'course.view', 'learning_path.view', 'learning_assignment.manage',
+                'practical_evaluation.view', 'practical_evaluation.manage', 'evaluation_rubric.view',
                 'assessment.take',
                 'competency.view_team', 'competency.evaluate',
                 'certificate.view_own',
@@ -106,6 +121,7 @@ class RolePermissionSeeder extends Seeder
                 'auth.login', 'auth.logout', 'auth.view_profile',
                 'sop.view', 'sop.acknowledge',
                 'learning.view_courses', 'learning.view_paths', 'learning.view_assignments',
+                'course.view', 'learning_path.view', 'practical_evaluation.view', 'evaluation_rubric.view',
                 'assessment.take',
                 'competency.view_own',
                 'certificate.view_own',

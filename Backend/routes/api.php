@@ -188,4 +188,35 @@ Route::prefix('v1')->group(function () {
         ->middleware(['auth', 'permission:learning_assignment.manage']);
     Route::post('/learning-assignments/{id}/mark-completed', [\App\Http\Controllers\Learning\LearningAssignmentController::class, 'markCompleted'])
         ->middleware(['auth', 'scope:personal']);
+
+    // =============================================================================
+    // Practical Evaluation (FR-PE)
+    // =============================================================================
+    Route::get('/practical-evaluations', [\App\Http\Controllers\Evaluation\PracticalEvaluationController::class, 'index'])
+        ->middleware(['auth', 'permission:practical_evaluation.view']);
+    Route::post('/practical-evaluations', [\App\Http\Controllers\Evaluation\PracticalEvaluationController::class, 'store'])
+        ->middleware(['auth', 'permission:practical_evaluation.manage']);
+    Route::get('/practical-evaluations/{id}', [\App\Http\Controllers\Evaluation\PracticalEvaluationController::class, 'show'])
+        ->middleware(['auth', 'permission:practical_evaluation.view']);
+    Route::patch('/practical-evaluations/{id}', [\App\Http\Controllers\Evaluation\PracticalEvaluationController::class, 'update'])
+        ->middleware(['auth', 'permission:practical_evaluation.manage']);
+    Route::delete('/practical-evaluations/{id}', [\App\Http\Controllers\Evaluation\PracticalEvaluationController::class, 'destroy'])
+        ->middleware(['auth', 'permission:practical_evaluation.manage']);
+    Route::post('/practical-evaluations/{id}/submit', [\App\Http\Controllers\Evaluation\PracticalEvaluationController::class, 'submit'])
+        ->middleware(['auth', 'permission:practical_evaluation.manage']);
+    Route::post('/practical-evaluations/{id}/publish', [\App\Http\Controllers\Evaluation\PracticalEvaluationController::class, 'publish'])
+        ->middleware(['auth', 'permission:practical_evaluation.manage']);
+    Route::post('/practical-evaluations/{id}/schedule-re-evaluation', [\App\Http\Controllers\Evaluation\PracticalEvaluationController::class, 'scheduleReEvaluation'])
+        ->middleware(['auth', 'permission:practical_evaluation.manage']);
+
+    Route::get('/evaluation-rubrics', [\App\Http\Controllers\Evaluation\EvaluationRubricController::class, 'index'])
+        ->middleware(['auth', 'permission:evaluation_rubric.view']);
+    Route::post('/evaluation-rubrics', [\App\Http\Controllers\Evaluation\EvaluationRubricController::class, 'store'])
+        ->middleware(['auth', 'permission:evaluation_rubric.manage']);
+    Route::get('/evaluation-rubrics/{id}', [\App\Http\Controllers\Evaluation\EvaluationRubricController::class, 'show'])
+        ->middleware(['auth', 'permission:evaluation_rubric.view']);
+    Route::patch('/evaluation-rubrics/{id}', [\App\Http\Controllers\Evaluation\EvaluationRubricController::class, 'update'])
+        ->middleware(['auth', 'permission:evaluation_rubric.manage']);
+    Route::delete('/evaluation-rubrics/{id}', [\App\Http\Controllers\Evaluation\EvaluationRubricController::class, 'destroy'])
+        ->middleware(['auth', 'permission:evaluation_rubric.manage']);
 });
