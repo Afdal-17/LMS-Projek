@@ -18,7 +18,7 @@ No	Folder (di zip)	Nama folder yang disarankan (screens/)	Route yang diusulkan	M
 3	Pembelajaran Saya	pembelajaran-saya	/learning	Pembelajaran Saya
 4	Pembelajaran Wajib	pembelajaran-wajib	/learning/mandatory	Pembelajaran Wajib
 5	Pembelajaran Opsional	pembelajaran-opsional	/learning/optional	Pembelajaran Opsional
-6	Jalur Belajar	jalur-belajar	/learning-path	Jalur Belajar
+6	Jalur Belajar	jalur-belajar	/learning-path	Jalur Belajarf v
 7	Pustaka SOP	pustaka-sop	/sop	Pustaka SOP
 8	Video Tutorial	video-tutorial	/videos	Video Tutorial
 9	Asesmen	asesmen	/assessments	Asesmen
