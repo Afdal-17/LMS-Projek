@@ -1,121 +1,213 @@
-Dokumentasi Screens Karyawan — Corporate LMS
+# Dokumentasi Screens Karyawan — Corporate LMS
 
-File ini menjelaskan isi screens-karyawan.zip, yaitu 13 layar desain final untuk role Employee (karyawan). Dokumen ini dipakai tim frontend (Next.js + TypeScript + Tailwind, sesuai PRD Bagian 12.1) sebagai acuan saat membangun halaman.
+File ini menjelaskan referensi desain di folder `UI&UX/screens/`: layar **Employee** (13), **Manager** (11), **Superadmin** (13), dan **template** reusable (9). Dokumen ini dipakai tim frontend (Next.js + TypeScript + Tailwind, sesuai PRD Bagian 12.1) sebagai acuan saat membangun halaman.
 
-Sumber desain
-File: UI&UX/Karyawan.zip (repo Afdal-17/LMS-Projek, branch main setelah merge)
-Isi: 13 folder layar, masing-masing berisi Desktop.png (1440 × 900).
-Pemakaian: buka zip untuk melihat referensi visual. Jika ingin dipakai di kode, ekstrak ke UI&UX/screens/ dan ikuti nama folder di tabel bawah.
-Cakupan: Karyawan.zip untuk role Employee (13 layar). Manager.zip untuk role Manager (11 layar), disimpan terpisah supaya tim frontend bisa membedakan role.
-Sumber tunggal: jika ada perubahan desain, Karyawan.zip diganti dengan versi baru, dan dokumen ini diperbarui di commit yang sama. Frontend selalu mengacu ke versi yang ada di repo, bukan ke file di komputer masing-masing.
-Isi zip
+## Sumber desain
 
-Setiap folder di dalam zip berisi Desktop.png (1440 × 900).
+- **Lokasi:** semua referensi visual ada sebagai folder biasa, tanpa zip:
+  - `UI&UX/screens/karyawan/` (13 layar karyawan)
+  - `UI&UX/screens/manager/` (11 layar Manager)
+  - `UI&UX/screens/superadmin/` (13 layar Superadmin)
+  - `UI&UX/screens/template/` (9 template reusable)
+- **Isi tiap folder:** satu subfolder per layar, berisi `Desktop.png` (1440 × 900). Evaluasi Praktik Mobile berukuran 390 × 844.
+- **Nama folder:** huruf kecil dan tanda hubung, misalnya `screens/karyawan/pembelajaran-saya/`.
+- **Cakupan:** folder `karyawan/`, `manager/`, dan `superadmin/` dipisah per role, supaya tim frontend bisa membedakan akses.
+- **Sumber tunggal:** jika ada perubahan desain, file PNG di folder ini diganti, dan dokumen ini diperbarui di commit yang sama. Frontend selalu mengacu ke versi yang ada di repo, bukan ke file di komputer masing-masing.
 
-No	Folder (di zip)	Nama folder yang disarankan (screens/)	Route yang diusulkan	Menu sidebar aktif
-1	Login	login	/login	— (tanpa sidebar)
-2	Dashboard	dashboard	/dashboard	Dashboard
-3	Pembelajaran Saya	pembelajaran-saya	/learning	Pembelajaran Saya
-4	Pembelajaran Wajib	pembelajaran-wajib	/learning/mandatory	Pembelajaran Wajib
-5	Pembelajaran Opsional	pembelajaran-opsional	/learning/optional	Pembelajaran Opsional
-6	Jalur Belajar	jalur-belajar	/learning-path	Jalur Belajarf v
-7	Pustaka SOP	pustaka-sop	/sop	Pustaka SOP
-8	Video Tutorial	video-tutorial	/videos	Video Tutorial
-9	Asesmen	asesmen	/assessments	Asesmen
-10	Kompetensi Saya	kompetensi-saya	/competencies	Kompetensi Saya
-11	Sertifikat	sertifikat	/certificates	Sertifikat
-12	Riwayat	riwayat	/history	Riwayat
-13	Profil & Preferensi	profil-preferensi	/profile	Profil & Preferensi
+## Isi folder
+
+Setiap subfolder layar berisi `Desktop.png` (1440 × 900).
+
+| No | Folder (di screens) | Nama folder yang disarankan (`screens/`) | Route yang diusulkan | Menu sidebar aktif |
+|---|---|---|---|---|
+| 1 | Login | `login` | `/login` | — (tanpa sidebar) |
+| 2 | Dashboard | `dashboard` | `/dashboard` | Dashboard |
+| 3 | Pembelajaran Saya | `pembelajaran-saya` | `/learning` | Pembelajaran Saya |
+| 4 | Pembelajaran Wajib | `pembelajaran-wajib` | `/learning/mandatory` | Pembelajaran Wajib |
+| 5 | Pembelajaran Opsional | `pembelajaran-opsional` | `/learning/optional` | Pembelajaran Opsional |
+| 6 | Jalur Belajar | `jalur-belajar` | `/learning-path` | Jalur Belajar |
+| 7 | Pustaka SOP | `pustaka-sop` | `/sop` | Pustaka SOP |
+| 8 | Video Tutorial | `video-tutorial` | `/videos` | Video Tutorial |
+| 9 | Asesmen | `asesmen` | `/assessments` | Asesmen |
+| 10 | Kompetensi Saya | `kompetensi-saya` | `/competencies` | Kompetensi Saya |
+| 11 | Sertifikat | `sertifikat` | `/certificates` | Sertifikat |
+| 12 | Riwayat | `riwayat` | `/history` | Riwayat |
+| 13 | Profil & Preferensi | `profil-preferensi` | `/profile` | Profil & Preferensi |
 
 Catatan: Login tidak punya header dan sidebar, karena layoutnya split screen. Nama folder di kolom ketiga mengikuti huruf kecil dan tanda hubung, supaya aman dipakai di kode dan URL.
 
-Struktur layout
-Sidebar: lebar 232 px, latar navy #142B4A, tinggi penuh. 12 menu dengan urutan: Dashboard, Pembelajaran Saya, Pembelajaran Wajib, Pembelajaran Opsional, Jalur Belajar, Pustaka SOP, Video Tutorial, Asesmen, Kompetensi Saya, Sertifikat, Riwayat, Profil & Preferensi. Item aktif berlatar #1E3A5F. Footer berisi nama dan jabatan pengguna.
-Header: tinggi 56 px, garis bawah 1 px #E5E7EB. Kiri: judul halaman (Heading/24). Kanan: language switch ID/EN (Label/12, ID aktif dengan garis bawah) dan avatar RW (32 px, lingkaran, latar #F3F4F6).
-Main: padding 32 px di semua sisi, gap 24 px antar bagian.
-Subjudul: baris pertama di konten, Body/14, #6B7280. Judul tidak diulang di konten.
-Tipografi
+## Struktur layout
+
+- **Sidebar:** lebar 232 px, latar navy `#142B4A`, tinggi penuh.
+- **Ikon menu Profil & Preferensi:** di semua role (Employee, Manager, Superadmin) memakai ikon **user-circle** (orang dalam lingkaran), 18 px, stroke 1.5. Jangan memakai ikon perisai atau kotak untuk Profil.
+- **Ikon menu lain:** setiap menu punya ikon sendiri dan tidak boleh sama dengan menu lain di role yang sama. 12 menu dengan urutan: Dashboard, Pembelajaran Saya, Pembelajaran Wajib, Pembelajaran Opsional, Jalur Belajar, Pustaka SOP, Video Tutorial, Asesmen, Kompetensi Saya, Sertifikat, Riwayat, Profil & Preferensi. Item aktif berlatar `#1E3A5F`. Footer berisi nama dan jabatan pengguna.
+- **Header:** tinggi 56 px, garis bawah 1 px `#E5E7EB`. Kiri: judul halaman (Heading/24). Kanan: language switch ID/EN (Label/12, ID aktif dengan garis bawah) dan avatar RW (32 px, lingkaran, latar `#F3F4F6`).
+- **Main:** padding 32 px di semua sisi, gap 24 px antar bagian.
+- **Subjudul:** baris pertama di konten, Body/14, `#6B7280`. Judul tidak diulang di konten.
+
+## Tipografi
 
 Skala yang dipakai: 12, 14, 16, 20, 24. Tidak ada ukuran di luar skala ini.
 
-Pemakaian	Style	Ukuran / line height
-Judul halaman (header)	Heading/24 semibold	24 / 32
-Judul bagian	Heading/16 semibold	16 / 24
-Teks isi, subjudul	Body/14	14 / 20
-Label tabel, meta	Label/12 medium	12 / 18
-Label tebal	Label/14 bold	14 / 20
-Warna
-Token	Nilai	Pemakaian
-text.primary	#111827	Judul, isi tabel
-text.secondary	#6B7280	Subjudul, label, meta
-text.disabled	#9CA3AF	Item terkunci
-brand.navy	#142B4A	Sidebar, progress bar
-brand.sidebar	#1E3A5F	Item sidebar aktif
-action.link	#2563EB	Aksi di baris tabel (teks biru)
-surface.selected	#EAF1FC	Langkah yang sedang berjalan
-border.default	#E5E7EB	Garis pemisah, garis header
-status.neutralBg	#F3F4F6	Chip netral, avatar, info bar
-status.success	text #15803D, bg #DCFCE7	Selesai, Lulus, Aktif, Terpenuhi
-status.warning	text #B45309, bg #FEF3C7	Berjalan, Kesenjangan, Segera berakhir
-status.error	text #B91C1C, bg #FEE2E2	Terlambat, Tidak lulus
-Komponen
-Chip status: Label/12 medium, radius 4, padding 2 8.
-Success: Selesai, Lulus, Aktif, Terpenuhi
-Warning: Berjalan, Kesenjangan, Segera berakhir
-Error: Terlambat, Tidak lulus (hanya untuk asesmen)
-Neutral: Wajib, Opsional, Dikonfirmasi, Belum dinilai, Terkunci
-Aksi di baris tabel: teks biru #2563EB, 14 px, tanpa latar dan tanpa border (Button/Text).
-Tombol utama navy: hanya untuk aksi utama halaman (misalnya Masuk, Kirim).
-Tabel: tanpa kartu luar, garis pemisah 1 px #E5E7EB, lebar kolom tetap dan sama di setiap baris.
-Progress bar: tinggi 4 px, isi #142B4A, track #E5E7EB.
-Kartu video (Video Tutorial): thumbnail 16:9, radius 4, ikon play lingkaran navy 40×40 dengan segitiga putih di tengah.
-Aturan visual
-Flat: tanpa bayangan, gradien, emoji, atau warna dengan opacity.
-Radius 4 untuk elemen kecil, 6 untuk panel.
-Status selalu disertai teks, tidak hanya warna.
-Bahasa Indonesia. Layar English belum dibuat.
-Keputusan yang perlu dikonfirmasi pembimbing
-Pembelajaran Saya menampilkan semua pembelajaran (wajib dan opsional) dengan chip. Pembelajaran Wajib dan Opsional sebagai daftar terfilter tanpa chip.
-Metode login: desain menampilkan SSO sebagai jalur utama dan email/kata sandi sebagai opsi. PRD hanya menyebut identitas perusahaan (FR-AUTH-001).
-Profil & Preferensi ada di sidebar, sesuai sitemap PRD. Keluar ada di halaman profil, bukan di header.
-Data sertifikat segera berakhir: K3 Gudang (Dashboard) atau Keamanan Informasi Dasar (Sertifikat). Belum disamakan.
-Riwayat asesmen hanya di menu Riwayat, tidak ada tab di halaman Asesmen.
-Role Manager
+| Pemakaian | Style | Ukuran / line height |
+|---|---|---|
+| Judul halaman (header) | Heading/24 semibold | 24 / 32 |
+| Judul bagian | Heading/16 semibold | 16 / 24 |
+| Teks isi, subjudul | Body/14 | 14 / 20 |
+| Label tabel, meta | Label/12 medium | 12 / 18 |
+| Label tebal | Label/14 bold | 14 / 20 |
 
-File: UI&UX/Manager.zip. Isinya 11 file PNG, berukuran 1440 × 900 (kecuali Evaluasi Praktik Mobile, 390 × 844).
+## Warna
 
-No	Folder (di zip)	Nama folder yang disarankan	Route yang diusulkan	Menu sidebar aktif
-1	Dashboard Manager	dashboard	/manager/dashboard	Dashboard
-2	Tim Saya	tim-saya	/manager/team	Tim Saya
-3	Pantau Pembelajaran	pantau-pembelajaran	/manager/learning-monitoring	Pantau Pembelajaran
-4	SOP Compliance	kepatuhan-sop	/manager/sop-compliance	Kepatuhan SOP
-5	Hasil Asesmen	hasil-asesmen	/manager/assessment-results	Hasil Asesmen
-6	Evaluasi Praktik (Desktop)	evaluasi-praktik	/manager/evaluations/[id]	Evaluasi Praktik
-7	Evaluasi Praktik (Mobile)	evaluasi-praktik-mobile	/manager/evaluations/[id] (viewport 390)	—
-8	Matriks Kompetensi	matriks-kompetensi	/manager/competency-matrix	Matriks Kompetensi
-9	Rekomendasi	rekomendasi	/manager/recommendations	Rekomendasi
-10	Laporan Tim	laporan-tim	/manager/reports	Laporan Tim
-11	Profil & Preferensi (Manager)	profil	/profile	Profil & Preferensi
+| Token | Nilai | Pemakaian |
+|---|---|---|
+| text.primary | `#111827` | Judul, isi tabel |
+| text.secondary | `#6B7280` | Subjudul, label, meta |
+| text.disabled | `#9CA3AF` | Item terkunci |
+| brand.navy | `#142B4A` | Sidebar, progress bar |
+| brand.sidebar | `#1E3A5F` | Item sidebar aktif |
+| action.link | `#2563EB` | Aksi di baris tabel (teks biru) |
+| surface.selected | `#EAF1FC` | Langkah yang sedang berjalan |
+| border.default | `#E5E7EB` | Garis pemisah, garis header |
+| status.neutralBg | `#F3F4F6` | Chip netral, avatar, info bar |
+| status.success | text `#15803D`, bg `#DCFCE7` | Selesai, Lulus, Aktif, Terpenuhi |
+| status.warning | text `#B45309`, bg `#FEF3C7` | Berjalan, Kesenjangan, Segera berakhir |
+| status.error | text `#B91C1C`, bg `#FEE2E2` | Terlambat, Tidak lulus |
 
-Sidebar Manager berisi 10 item, urutannya: Dashboard, Tim Saya, Pantau Pembelajaran, Kepatuhan SOP, Hasil Asesmen, Evaluasi Praktik, Matriks Kompetensi, Rekomendasi, Laporan Tim, Profil & Preferensi. Footer berisi nama dan jabatan pengguna (Rina Wulandari, Manager). Item Profil memakai ikon orang, bukan ikon kotak empat.
+## Komponen
 
-Aturan khusus Manager:
+- **Chip status:** Label/12 medium, radius 4, padding 2 8.
+  - Success: Selesai, Lulus, Aktif, Terpenuhi
+  - Warning: Berjalan, Kesenjangan, Segera berakhir
+  - Error: Terlambat, Tidak lulus (hanya untuk asesmen)
+  - Neutral: Wajib, Opsional, Dikonfirmasi, Belum dinilai, Terkunci
+- **Aksi di baris tabel:** teks biru `#2563EB`, 14 px, tanpa latar dan tanpa border (Button/Text).
+- **Tombol utama navy:** hanya untuk aksi utama halaman (misalnya Masuk, Kirim).
+- **Tabel:** tanpa kartu luar, garis pemisah 1 px `#E5E7EB`, lebar kolom tetap dan sama di setiap baris.
+- **Progress bar:** tinggi 4 px, isi `#142B4A`, track `#E5E7EB`.
+- **Kartu video (Video Tutorial):** thumbnail 16:9, radius 4, ikon play lingkaran navy 40×40 dengan segitiga putih di tengah.
 
-Evaluasi Praktik tersedia di desktop dan mobile. Desktop memakai tabel rubrik dengan kolom 1 sampai 4 dan panel "Bukti dan catatan" di kanan. Mobile memakai rubrik satu kolom dengan segmented control, dan tombol "Simpan draf" serta "Kirim evaluasi" menempel di bawah (PRD 10.3, "usable on smartphone").
-Tabel anggota tim memakai teks "Staf Gudang" sebagai jabatan anggota, bukan jabatan pengguna yang login.
-Chip Matriks Kompetensi: Tercapai (success), Kesenjangan (warning), Belum dinilai (neutral).
-Hak akses: Manager hanya melihat tim sendiri (FR-AUTH-005, data scope). Tampilan tidak menggantikan pembatasan dari backend.
+## Aturan visual
 
-Catatan: layar Profil & Preferensi (Manager) memakai layout yang sama dengan Profil karyawan, dan baris "Atasan" berisi atasan Manager, bukan nama pengguna sendiri.
+- Flat: tanpa bayangan, gradien, emoji, atau warna dengan opacity.
+- Radius 4 untuk elemen kecil, 6 untuk panel.
+- Status selalu disertai teks, tidak hanya warna.
+- Bahasa Indonesia. Layar English belum dibuat.
 
-Changelog
-Revisi	Dikerjakan untuk	Isi
-Revisi 1	Kamis	Header seragam di semua layar karyawan: judul Heading/24 di kiri, ID/EN dan RW di kanan, garis bawah 1px. Tab Riwayat dihapus dari Asesmen. Aksi di tabel diubah jadi teks biru.
-Revisi 3	Setelah Jumat	Role Manager ditambahkan: 11 layar di Manager.zip, sidebar 10 item, Profil & Preferensi di sidebar, Evaluasi Praktik desktop dan mobile.
-Revisi 2	Jumat	Video Tutorial dengan ikon play navy dan segitiga putih. Subjudul tanpa garis bawah. Chip hasil di Riwayat dan label menu bahasa Indonesia (Pembelajaran Wajib, Pembelajaran Opsional, Jalur Belajar).
+## Keputusan yang perlu dikonfirmasi pembimbing
+
+1. **Pembelajaran Saya** menampilkan semua pembelajaran (wajib dan opsional) dengan chip. Pembelajaran Wajib dan Opsional sebagai daftar terfilter tanpa chip.
+2. **Metode login:** desain menampilkan SSO sebagai jalur utama dan email/kata sandi sebagai opsi. PRD hanya menyebut identitas perusahaan (FR-AUTH-001).
+3. **Profil & Preferensi** ada di sidebar, sesuai sitemap PRD. Keluar ada di halaman profil, bukan di header.
+4. **Data sertifikat segera berakhir:** K3 Gudang (Dashboard) atau Keamanan Informasi Dasar (Sertifikat). Belum disamakan.
+5. **Riwayat asesmen** hanya di menu Riwayat, tidak ada tab di halaman Asesmen.
+
+## Role Manager
+
+Folder: `UI&UX/screens/manager/`. Isinya 11 file PNG, berukuran 1440 × 900 (kecuali Evaluasi Praktik Mobile, 390 × 844).
+
+| No | Folder (di screens) | Nama folder yang disarankan | Route yang diusulkan | Menu sidebar aktif |
+|---|---|---|---|---|
+| 1 | Dashboard Manager | `dashboard` | `/manager/dashboard` | Dashboard |
+| 2 | Tim Saya | `tim-saya` | `/manager/team` | Tim Saya |
+| 3 | Pantau Pembelajaran | `pantau-pembelajaran` | `/manager/learning-monitoring` | Pantau Pembelajaran |
+| 4 | SOP Compliance | `kepatuhan-sop` | `/manager/sop-compliance` | Kepatuhan SOP |
+| 5 | Hasil Asesmen | `hasil-asesmen` | `/manager/assessment-results` | Hasil Asesmen |
+| 6 | Evaluasi Praktik (Desktop) | `evaluasi-praktik` | `/manager/evaluations/[id]` | Evaluasi Praktik |
+| 7 | Evaluasi Praktik (Mobile) | `evaluasi-praktik-mobile` | `/manager/evaluations/[id]` (viewport 390) | — |
+| 8 | Matriks Kompetensi | `matriks-kompetensi` | `/manager/competency-matrix` | Matriks Kompetensi |
+| 9 | Rekomendasi | `rekomendasi` | `/manager/recommendations` | Rekomendasi |
+| 10 | Laporan Tim | `laporan-tim` | `/manager/reports` | Laporan Tim |
+| 11 | Profil & Preferensi (Manager) | `profil` | `/profile` | Profil & Preferensi |
+
+**Sidebar Manager** berisi 10 item, urutannya: Dashboard, Tim Saya, Pantau Pembelajaran, Kepatuhan SOP, Hasil Asesmen, Evaluasi Praktik, Matriks Kompetensi, Rekomendasi, Laporan Tim, Profil & Preferensi. Footer berisi nama dan jabatan pengguna (Rina Wulandari, Manager). Item Profil memakai ikon orang, bukan ikon kotak empat.
+
+**Aturan khusus Manager:**
+- **Evaluasi Praktik** tersedia di desktop dan mobile. Desktop memakai tabel rubrik dengan kolom 1 sampai 4 dan panel "Bukti dan catatan" di kanan. Mobile memakai rubrik satu kolom dengan segmented control, dan tombol "Simpan draf" serta "Kirim evaluasi" menempel di bawah (PRD 10.3, "usable on smartphone").
+- **Tabel anggota tim** memakai teks "Staf Gudang" sebagai jabatan anggota, bukan jabatan pengguna yang login.
+- **Chip Matriks Kompetensi:** Tercapai (success), Kesenjangan (warning), Belum dinilai (neutral).
+- **Hak akses:** Manager hanya melihat tim sendiri (FR-AUTH-005, data scope). Tampilan tidak menggantikan pembatasan dari backend.
+
+Catatan: layar **Profil & Preferensi (Manager)** memakai layout yang sama dengan Profil karyawan, dan baris "Atasan" berisi atasan Manager, bukan nama pengguna sendiri.
+
+## Aturan warna untuk frontend
+
+Navy `#142B4A` hanya untuk **latar sidebar** dan **tombol utama**. Di luar itu, gunakan warna berikut. Jangan memakai navy untuk teks.
+
+| Elemen | Warna | Catatan |
+|---|---|---|
+| Judul halaman (header) | `#111827` | Heading/24 |
+| Judul bagian | `#111827` | Heading/16 |
+| Isi tabel dan teks utama | `#111827` | Body/14 |
+| Label, subjudul, meta, placeholder | `#6B7280` | Label/12, Body/14 |
+| Teks disabled | `#9CA3AF` | |
+| Link dan aksi di tabel | `#2563EB` | Button/Text, bukan navy |
+| Latar sidebar | `#142B4A` | |
+| Item sidebar aktif | `#1E3A5F` | |
+| Teks di sidebar | `#FFFFFF` / `#E2E8F0` | Label dan nama pengguna |
+| Tombol utama (Simpan, Masuk, Terapkan, Unduh) | latar `#142B4A`, teks putih | |
+| Tombol sekunder (Batal, Atur ulang) | latar putih, border 1px `#E5E7EB`, teks `#111827` | |
+| Tombol bahaya (Nonaktifkan) | border dan teks `#B91C1C` | Varian Bahaya |
+| Progress bar | isi `#142B4A`, track `#E5E7EB` | Satu-satunya tempat navy di luar sidebar dan tombol |
+| Kotak centang dipilih | `#142B4A` | |
+| Garis pemisah dan border | `#E5E7EB` | |
+| Chip Sukses (Aktif, Lulus, Selesai, Terpenuhi) | teks `#15803D`, latar `#DCFCE7` | |
+| Chip Peringatan (Berjalan, Kesenjangan, Segera berakhir) | teks `#B45309`, latar `#FEF3C7` | |
+| Chip Bahaya (Terlambat, Tidak lulus) | teks `#B91C1C`, latar `#FEE2E2` | |
+| Chip Netral (Wajib, Opsional, Draf, Belum dinilai) | teks `#6B7280`, latar `#F3F4F6` | |
+| Latar putih konten | `#FFFFFF` | |
+
+**Catatan untuk tim frontend:** beberapa layar di desain sketsa masih memakai navy untuk teks (misalnya judul atau angka ringkasan). Itu dianggap menyimpang dari aturan di atas. Ikuti tabel ini, bukan screenshot, jika ada perbedaan.
+
+## Role Superadmin
+
+Sumber: `UI&UX/screens/superadmin/` (13 layar). Setiap menu sidebar punya satu layar utama. Status:
+
+- **Final (Desktop):** Dashboard, Organisasi, Profil & Preferensi.
+- **Sketsa yang sudah dirapikan:** Akun & Akses, Manajemen SOP, Manajemen Pembelajaran, Jalur Belajar, Asesmen, Kompetensi, Sertifikasi, Integrasi HRIS, Laporan, Sistem.
+
+Sidebar Superadmin berisi 13 item, dengan urutan: Dashboard, Organisasi, Akun & Akses, Manajemen SOP, Manajemen Pembelajaran, Jalur Belajar, Asesmen, Kompetensi, Sertifikasi, Integrasi HRIS, Laporan, Sistem, Profil & Preferensi. Footer berisi nama dan jabatan **Superadmin**.
+
+### Tab per halaman
+
+**Desain hanya dibuat untuk tab yang aktif (tab pertama) di setiap halaman.** Tab lain (misalnya Kategori, Versi, Alur Persetujuan pada Manajemen SOP) belum didesain dan **diurus oleh tim frontend**, dengan mengikuti struktur di bawah. Tab tersebut memakai komponen tabel, filter, dan tombol aksi yang sama dengan halaman utama, dengan kolom sesuai nama tab.
+
+
+
+| Menu | Tab (aktif pertama) |
+|---|---|
+| Organisasi | Karyawan, Departemen, Jabatan, Struktur Organisasi |
+| Akun & Akses | Akun, Peran, Izin, Cakupan Akses |
+| Manajemen SOP | Pustaka, Kategori, Versi, Alur Persetujuan, Laporan Konfirmasi |
+| Manajemen Pembelajaran | Kursus, Pelajaran, Video, Materi |
+| Jalur Belajar | Semua Jalur, Wajib, Opsional, Aturan Penugasan |
+| Asesmen | Asesmen, Bank Soal, Hasil, Remedial |
+| Kompetensi | Kerangka, Standar Posisi, Matriks, Evaluasi Praktik, Gap Analysis |
+| Sertifikasi | Template, Sertifikat Terbit, Perpanjangan |
+| Integrasi HRIS | Sinkronisasi, Konfigurasi API, Log, Pemetaan Field |
+| Laporan | Tab sesuai jenis laporan (belum ditentukan) |
+| Sistem | Lokalisasi, Notifikasi, Penyimpanan, Log Audit, Konfigurasi |
+| Dashboard, Profil & Preferensi | tidak ada tab |
+
+Frontend memakai satu komponen tab untuk semua halaman ini. Tab aktif memakai teks bold `#111827` dengan garis bawah 2px navy.
+
+### Template reusable (`UI&UX/screens/template/`)
+
+Aksi dan filter di setiap layar memakai template ini, bukan desain per halaman: Modal Konfirmasi (Netral dan Bahaya), Modal Form, Filter dan Ekspor, Drawer Detail, Viewer SOP, Toast, Picker, Unggah Dokumen, dan State Kosong dan Error.
+
+## Changelog
+
+| Revisi | Dikerjakan untuk | Isi |
+|---|---|---|
+| Revisi 1 | Kamis | Header seragam di semua layar karyawan: judul Heading/24 di kiri, ID/EN dan RW di kanan, garis bawah 1px. Tab Riwayat dihapus dari Asesmen. Aksi di tabel diubah jadi teks biru. |
+| Revisi 4 | Setelah revisi 3 | Superadmin: 13 menu, sketsa dan desain final. Tab selain yang aktif belum didesain (diurus frontend, lihat daftar tab). Ikon Profil & Preferensi diseragamkan ke user-circle di semua role. |
+| Revisi 3 | Setelah Jumat | Role Manager ditambahkan: 11 layar di `screens/manager/`, sidebar 10 item, Profil & Preferensi di sidebar, Evaluasi Praktik desktop dan mobile. |
+| Revisi 2 | Jumat | Video Tutorial dengan ikon play navy dan segitiga putih. Subjudul tanpa garis bawah. Chip hasil di Riwayat dan label menu bahasa Indonesia (Pembelajaran Wajib, Pembelajaran Opsional, Jalur Belajar). |
 
 Tim frontend cukup mengacu ke revisi terakhir. Kalau ada perbedaan dengan revisi sebelumnya, yang berlaku adalah yang paling bawah.
 
-Yang belum final
-Layar HR dan Superadmin belum dibuat.
-Nilai radius, spacing, dan lebar layout belum diekspor dari Figma. Ukuran yang tertulis di dokumen ini berasal dari spesifikasi desain, perlu dicek ulang di Figma sebelum diimplementasikan.
+## Yang belum final
+
+- **Layar HR** belum dibuat. Sitemap HR (PRD 9.2) belum disketsa.
+- **Tab selain yang aktif** di halaman Superadmin belum didesain. Diurus tim frontend mengikuti daftar tab di bagian Role Superadmin.
+- **Nilai radius, spacing, dan lebar layout** belum diekspor dari Figma. Ukuran yang tertulis di dokumen ini berasal dari spesifikasi desain, perlu dicek ulang di Figma sebelum diimplementasikan.
