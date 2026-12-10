@@ -1,6 +1,6 @@
-# Dokumentasi Screens Karyawan — Corporate LMS
+# Dokumentasi Screens — Corporate LMS (semua role)
 
-File ini menjelaskan referensi desain di folder `UI&UX/screens/`: layar **Employee** (13), **Manager** (11), **Superadmin** (13), dan **template** reusable (9). Dokumen ini dipakai tim frontend (Next.js + TypeScript + Tailwind, sesuai PRD Bagian 12.1) sebagai acuan saat membangun halaman.
+File ini menjelaskan referensi desain di folder `UI&UX/screens/`: layar **Karyawan** (13), **Manager** (11), **Superadmin** (13), **HR** (11 menu + 1 tab tambahan), dan **template** reusable (9). Dokumen ini dipakai tim frontend (Next.js + TypeScript + Tailwind, sesuai PRD Bagian 12.1) sebagai acuan saat membangun halaman.
 
 ## Sumber desain
 
@@ -8,15 +8,16 @@ File ini menjelaskan referensi desain di folder `UI&UX/screens/`: layar **Employ
   - `UI&UX/screens/karyawan/` (13 layar karyawan)
   - `UI&UX/screens/manager/` (11 layar Manager)
   - `UI&UX/screens/superadmin/` (13 layar Superadmin)
+  - `UI&UX/screens/hr/` (11 layar HR, plus Gap Analysis)
   - `UI&UX/screens/template/` (9 template reusable)
 - **Isi tiap folder:** satu subfolder per layar, berisi `Desktop.png` (1440 × 900). Evaluasi Praktik Mobile berukuran 390 × 844.
 - **Nama folder:** huruf kecil dan tanda hubung, misalnya `screens/karyawan/pembelajaran-saya/`.
-- **Cakupan:** folder `karyawan/`, `manager/`, dan `superadmin/` dipisah per role, supaya tim frontend bisa membedakan akses.
+- **Cakupan:** folder `karyawan/`, `manager/`, `superadmin/`, dan `hr/` dipisah per role, supaya tim frontend bisa membedakan akses.
 - **Sumber tunggal:** jika ada perubahan desain, file PNG di folder ini diganti, dan dokumen ini diperbarui di commit yang sama. Frontend selalu mengacu ke versi yang ada di repo, bukan ke file di komputer masing-masing.
 
 ## Isi folder
 
-Setiap subfolder layar berisi `Desktop.png` (1440 × 900).
+Setiap subfolder layar berisi `Desktop.png` (1440 × 900). Tabel di bawah untuk role Karyawan. Role Manager, Superadmin, dan HR punya tabel sendiri di bagian masing-masing.
 
 | No | Folder (di screens) | Nama folder yang disarankan (`screens/`) | Route yang diusulkan | Menu sidebar aktif |
 |---|---|---|---|---|
@@ -39,6 +40,7 @@ Catatan: Login tidak punya header dan sidebar, karena layoutnya split screen. Na
 ## Struktur layout
 
 - **Sidebar:** lebar 232 px, latar navy `#142B4A`, tinggi penuh.
+- **Nama menu profil di semua role:** tertulis **Profil & Preferensi** (bukan "Profil" saja). Halaman judul di header juga "Profil & Preferensi" atau "Profil" sesuai lebar header, tapi nama menu di sidebar wajib lengkap.
 - **Ikon menu Profil & Preferensi:** di semua role (Employee, Manager, Superadmin) memakai ikon **user-circle** (orang dalam lingkaran), 18 px, stroke 1.5. Jangan memakai ikon perisai atau kotak untuk Profil.
 - **Ikon menu lain:** setiap menu punya ikon sendiri dan tidak boleh sama dengan menu lain di role yang sama. 12 menu dengan urutan: Dashboard, Pembelajaran Saya, Pembelajaran Wajib, Pembelajaran Opsional, Jalur Belajar, Pustaka SOP, Video Tutorial, Asesmen, Kompetensi Saya, Sertifikat, Riwayat, Profil & Preferensi. Item aktif berlatar `#1E3A5F`. Footer berisi nama dan jabatan pengguna.
 - **Header:** tinggi 56 px, garis bawah 1 px `#E5E7EB`. Kiri: judul halaman (Heading/24). Kanan: language switch ID/EN (Label/12, ID aktif dengan garis bawah) dan avatar RW (32 px, lingkaran, latar `#F3F4F6`).
@@ -118,7 +120,7 @@ Folder: `UI&UX/screens/manager/`. Isinya 11 file PNG, berukuran 1440 × 900 (kec
 | 8 | Matriks Kompetensi | `matriks-kompetensi` | `/manager/competency-matrix` | Matriks Kompetensi |
 | 9 | Rekomendasi | `rekomendasi` | `/manager/recommendations` | Rekomendasi |
 | 10 | Laporan Tim | `laporan-tim` | `/manager/reports` | Laporan Tim |
-| 11 | Profil & Preferensi (Manager) | `profil` | `/profile` | Profil & Preferensi |
+| 11 | Profil & Preferensi | `profil-preferensi` | `/profile` | Profil & Preferensi |
 
 **Sidebar Manager** berisi 10 item, urutannya: Dashboard, Tim Saya, Pantau Pembelajaran, Kepatuhan SOP, Hasil Asesmen, Evaluasi Praktik, Matriks Kompetensi, Rekomendasi, Laporan Tim, Profil & Preferensi. Footer berisi nama dan jabatan pengguna (Rina Wulandari, Manager). Item Profil memakai ikon orang, bukan ikon kotak empat.
 
@@ -195,11 +197,43 @@ Frontend memakai satu komponen tab untuk semua halaman ini. Tab aktif memakai te
 
 Aksi dan filter di setiap layar memakai template ini, bukan desain per halaman: Modal Konfirmasi (Netral dan Bahaya), Modal Form, Filter dan Ekspor, Drawer Detail, Viewer SOP, Toast, Picker, Unggah Dokumen, dan State Kosong dan Error.
 
+## Aturan khusus Laporan
+
+- **Nama laporan** (kolom "Nama laporan") berwarna netral `#111827`, bukan biru dan bukan warna status.
+- **Format file** (PDF, XLSX, CSV) berwarna netral `#6B7280`, tanpa chip warna. Format bukan status, jadi tidak boleh diberi merah atau hijau.
+- **Tombol Unduh** tetap biru `#2563EB`, tanpa underline, sebagai satu-satunya aksi di baris.
+- **Angka ringkasan** (Penyelesaian wajib, Kepatuhan SOP, Asesmen lulus, Evaluasi selesai) berwarna netral `#111827` sampai ambang warnanya disepakati pembimbing.
+
+## Role HR
+
+Sumber: `UI&UX/screens/hr/` (11 layar menu dan 1 tab tambahan).
+
+Sidebar HR berisi 11 item, urutannya: Dashboard, Karyawan, Program Pembelajaran, Penugasan Pelatihan, Kepatuhan SOP, Hasil Asesmen, Matriks dan Gap Kompetensi, Hasil Evaluasi Praktik, Sertifikat, Laporan, Profil & Preferensi. Footer berisi nama dan jabatan **HR**.
+
+| No | Folder | Route yang diusulkan | Catatan |
+|---|---|---|---|
+| 1 | Dashboard HR | `/hr/dashboard` | Ringkasan dan perlu tindakan |
+| 2 | Karyawan | `/hr/employees` | Tabel dengan filter Departemen, Jabatan, dan cari nama |
+| 3 | Program Pembelajaran | `/hr/programs` | Tab Semua Program, Wajib, Opsional |
+| 4 | Penugasan Pelatihan | `/hr/assignments` | Tab Aktif dan Selesai |
+| 5 | Kepatuhan SOP | `/hr/sop-compliance` | Konfirmasi SOP dan aksi Ingatkan |
+| 6 | Hasil Asesmen | `/hr/assessment-results` | Ringkasan lulus dan rata-rata nilai |
+| 7 | Matriks dan Gap Kompetensi | `/hr/competency-matrix` | Tab Matriks (aktif) dan Gap Analysis |
+| 8 | Hasil Evaluasi Praktik | `/hr/practical-evaluations` | Status Dipublikasikan dan aksi Lihat |
+| 9 | Sertifikat | `/hr/certificates` | Tab Sertifikat Terbit (aktif), Template, Perpanjangan |
+| 10 | Laporan | `/hr/reports` | Aturan warna khusus, lihat bagian Aturan khusus Laporan |
+| 11 | Profil & Preferensi | `/profile` | Data HRIS, preferensi bahasa, dan Keluar |
+
+Tab selain yang aktif di setiap halaman belum didesain, dan diurus frontend mengikuti daftar tab di bagian Role Superadmin.
+
+Karyawan HR belum ada di folder ini, karena sidebarnya memakai folder `screens/karyawan/`.
+
 ## Changelog
 
 | Revisi | Dikerjakan untuk | Isi |
 |---|---|---|
 | Revisi 1 | Kamis | Header seragam di semua layar karyawan: judul Heading/24 di kiri, ID/EN dan RW di kanan, garis bawah 1px. Tab Riwayat dihapus dari Asesmen. Aksi di tabel diubah jadi teks biru. |
+| Revisi 5 | Setelah revisi 4 | Role HR ditambahkan (11 layar + Gap Analysis). Format file Laporan (PDF, XLSX) dibuat netral, tanpa warna. Nama menu profil di semua role diseragamkan menjadi Profil & Preferensi. |
 | Revisi 4 | Setelah revisi 3 | Superadmin: 13 menu, sketsa dan desain final. Tab selain yang aktif belum didesain (diurus frontend, lihat daftar tab). Ikon Profil & Preferensi diseragamkan ke user-circle di semua role. |
 | Revisi 3 | Setelah Jumat | Role Manager ditambahkan: 11 layar di `screens/manager/`, sidebar 10 item, Profil & Preferensi di sidebar, Evaluasi Praktik desktop dan mobile. |
 | Revisi 2 | Jumat | Video Tutorial dengan ikon play navy dan segitiga putih. Subjudul tanpa garis bawah. Chip hasil di Riwayat dan label menu bahasa Indonesia (Pembelajaran Wajib, Pembelajaran Opsional, Jalur Belajar). |
@@ -208,6 +242,6 @@ Tim frontend cukup mengacu ke revisi terakhir. Kalau ada perbedaan dengan revisi
 
 ## Yang belum final
 
-- **Layar HR** belum dibuat. Sitemap HR (PRD 9.2) belum disketsa.
+- **Desain HR** sudah final untuk 11 layar. Tab tambahan selain yang aktif belum didesain, diurus frontend.
 - **Tab selain yang aktif** di halaman Superadmin belum didesain. Diurus tim frontend mengikuti daftar tab di bagian Role Superadmin.
 - **Nilai radius, spacing, dan lebar layout** belum diekspor dari Figma. Ukuran yang tertulis di dokumen ini berasal dari spesifikasi desain, perlu dicek ulang di Figma sebelum diimplementasikan.
