@@ -13,7 +13,14 @@ class Course extends Model
     public $incrementing = false;
 
     protected $fillable = [
+        'id',
         'code',
+        'title_id',
+        'title_en',
+        'description_id',
+        'description_en',
+        'is_mandatory',
+        'status',
         'created_by',
     ];
 

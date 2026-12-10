@@ -9,6 +9,7 @@ use App\Support\Localized;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 class LearningMaterialController extends Controller
@@ -33,7 +34,7 @@ class LearningMaterialController extends Controller
                 'mime_type' => $m->mime_type,
                 'file_size' => $m->file_size,
                 'sequence_order' => $m->sequence_order,
-                'download_url' => route('materials.file', ['id' => $m->id]),
+                'download_url' => URL::temporarySignedRoute('materials.file', now()->addMinutes(10), ['id' => $m->id]),
             ]),
             'meta' => ['timestamp' => now()->toISOString(), 'locale' => $locale],
         ]);
@@ -104,7 +105,7 @@ class LearningMaterialController extends Controller
                 'mime_type' => $material->mime_type,
                 'file_size' => $material->file_size,
                 'sequence_order' => $material->sequence_order,
-                'download_url' => route('materials.file', ['id' => $material->id]),
+                'download_url' => URL::temporarySignedRoute('materials.file', now()->addMinutes(10), ['id' => $material->id]),
                 'created_at' => $material->created_at?->toISOString(),
             ],
             'meta' => ['timestamp' => now()->toISOString(), 'locale' => $locale],
@@ -161,7 +162,7 @@ class LearningMaterialController extends Controller
         ]);
     }
 
-    /** GET /api/v1/materials/{id}/file — signed URL download materi. */
+    /** GET /api/v1/materials/{id}/file — stream berkas materi via signed URL. */
     public function file(string $id)
     {
         $material = LearningMaterial::find($id);
@@ -173,21 +174,7 @@ class LearningMaterialController extends Controller
             abort(409, __('api.material.file_missing'));
         }
 
-        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute(
-            'materials.file',
-            now()->addMinutes(10),
-            ['id' => $material->id]
-        );
-
-        return response()->json([
-            'data' => [
-                'url' => $url,
-                'original_name' => $material->original_name,
-                'mime_type' => $material->mime_type,
-                'expires_in' => 600,
-            ],
-            'meta' => ['timestamp' => now()->toISOString()],
-        ]);
+        return Storage::disk('public')->download($material->storage_key, $material->original_name);
     }
 
     private function error(string $code, string $message, int $status)

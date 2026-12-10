@@ -133,7 +133,7 @@ Route::prefix('v1')->group(function () {
         ->middleware(['auth', 'permission:course.manage']);
     Route::get('/materials/{id}/file', [\App\Http\Controllers\Learning\LearningMaterialController::class, 'file'])
         ->name('materials.file')
-        ->middleware(['auth', 'signed', 'permission:course.view']);
+        ->middleware(['signed']);
 
     Route::get('/my/course-progress', [\App\Http\Controllers\Learning\CourseProgressController::class, 'index'])
         ->middleware(['auth', 'scope:personal']);
