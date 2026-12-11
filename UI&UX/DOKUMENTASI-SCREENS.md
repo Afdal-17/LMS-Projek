@@ -166,14 +166,14 @@ Navy `#142B4A` hanya untuk **latar sidebar** dan **tombol utama**. Di luar itu, 
 Sumber: `UI&UX/screens/superadmin/` (13 layar). Setiap menu sidebar punya satu layar utama. Status:
 
 - **Final (Desktop):** Dashboard, Organisasi, Profil & Preferensi.
-- **Sketsa yang sudah dirapikan:** Akun & Akses, Manajemen SOP, Manajemen Pembelajaran, Jalur Belajar, Asesmen, Kompetensi, Sertifikasi, Integrasi HRIS, Laporan, Sistem.
+- **Desain halaman per tab:** semua tab dari daftar di bawah sudah punya frame di `UI&UX/screens/superadmin/` (Organisasi, Akun & Akses, Manajemen SOP, Manajemen Pembelajaran, Jalur Belajar, Asesmen, Kompetensi, Sertifikasi, Integrasi HRIS, Laporan, Sistem).
+- **Status frame:** sebagian frame masih bernama "/ Sketch", tapi isinya sudah desain final. Nama file tidak mempengaruhi isi.
 
 Sidebar Superadmin berisi 13 item, dengan urutan: Dashboard, Organisasi, Akun & Akses, Manajemen SOP, Manajemen Pembelajaran, Jalur Belajar, Asesmen, Kompetensi, Sertifikasi, Integrasi HRIS, Laporan, Sistem, Profil & Preferensi. Footer berisi nama dan jabatan **Superadmin**.
 
 ### Tab per halaman
 
-**Desain hanya dibuat untuk tab yang aktif (tab pertama) di setiap halaman.** Tab lain (misalnya Kategori, Versi, Alur Persetujuan pada Manajemen SOP) belum didesain dan **diurus oleh tim frontend**, dengan mengikuti struktur di bawah. Tab tersebut memakai komponen tabel, filter, dan tombol aksi yang sama dengan halaman utama, dengan kolom sesuai nama tab.
-
+**Setiap tab di bawah ini sudah punya frame desain sendiri** di folder `screens/superadmin/`. Tab yang strukturnya sama dengan tab lain (misalnya Departemen dan Jabatan) mengikuti pola tabel yang sama, dan frontend membuatnya dengan komponen yang sama.
 
 
 | Menu | Tab (aktif pertama) |
@@ -187,7 +187,7 @@ Sidebar Superadmin berisi 13 item, dengan urutan: Dashboard, Organisasi, Akun & 
 | Kompetensi | Kerangka, Standar Posisi, Matriks, Evaluasi Praktik, Gap Analysis |
 | Sertifikasi | Template, Sertifikat Terbit, Perpanjangan |
 | Integrasi HRIS | Sinkronisasi, Konfigurasi API, Log, Pemetaan Field |
-| Laporan | Tab sesuai jenis laporan (belum ditentukan) |
+| Laporan | Penyelesaian Wajib, Kepatuhan SOP, Asesmen Lulus, Kompetensi Terpenuhi |
 | Sistem | Lokalisasi, Notifikasi, Penyimpanan, Log Audit, Konfigurasi |
 | Dashboard, Profil & Preferensi | tidak ada tab |
 
@@ -224,7 +224,7 @@ Sidebar HR berisi 11 item, urutannya: Dashboard, Karyawan, Program Pembelajaran,
 | 10 | Laporan | `/hr/reports` | Aturan warna khusus, lihat bagian Aturan khusus Laporan |
 | 11 | Profil & Preferensi | `/profile` | Data HRIS, preferensi bahasa, dan Keluar |
 
-Tab selain yang aktif di setiap halaman belum didesain, dan diurus frontend mengikuti daftar tab di bagian Role Superadmin.
+Semua tab di halaman HR sudah punya frame di `UI&UX/screens/hr/`, termasuk Sertifikat - Perpanjangan dan Sistem - Penyimpanan untuk Superadmin.
 
 Karyawan HR belum ada di folder ini, karena sidebarnya memakai folder `screens/karyawan/`.
 
@@ -232,16 +232,22 @@ Karyawan HR belum ada di folder ini, karena sidebarnya memakai folder `screens/k
 
 | Revisi | Dikerjakan untuk | Isi |
 |---|---|---|
-| Revisi 1 | Kamis | Header seragam di semua layar karyawan: judul Heading/24 di kiri, ID/EN dan RW di kanan, garis bawah 1px. Tab Riwayat dihapus dari Asesmen. Aksi di tabel diubah jadi teks biru. |
+| Revisi 6 | Setelah revisi 5 | Semua tab Superadmin dan HR sudah punya frame desain. Ditambahkan: Sistem - Penyimpanan, Sertifikat - Perpanjangan, dan frame tab lainnya. Dokumen diperbarui agar tidak lagi menyebut tab sebagai tugas frontend. |
 | Revisi 5 | Setelah revisi 4 | Role HR ditambahkan (11 layar + Gap Analysis). Format file Laporan (PDF, XLSX) dibuat netral, tanpa warna. Nama menu profil di semua role diseragamkan menjadi Profil & Preferensi. |
 | Revisi 4 | Setelah revisi 3 | Superadmin: 13 menu, sketsa dan desain final. Tab selain yang aktif belum didesain (diurus frontend, lihat daftar tab). Ikon Profil & Preferensi diseragamkan ke user-circle di semua role. |
 | Revisi 3 | Setelah Jumat | Role Manager ditambahkan: 11 layar di `screens/manager/`, sidebar 10 item, Profil & Preferensi di sidebar, Evaluasi Praktik desktop dan mobile. |
 | Revisi 2 | Jumat | Video Tutorial dengan ikon play navy dan segitiga putih. Subjudul tanpa garis bawah. Chip hasil di Riwayat dan label menu bahasa Indonesia (Pembelajaran Wajib, Pembelajaran Opsional, Jalur Belajar). |
+| Revisi 1 | Kamis | Header seragam di semua layar karyawan: judul Heading/24 di kiri, ID/EN dan RW di kanan, garis bawah 1px. Tab Riwayat dihapus dari Asesmen. Aksi di tabel diubah jadi teks biru. |
 
 Tim frontend cukup mengacu ke revisi terakhir. Kalau ada perbedaan dengan revisi sebelumnya, yang berlaku adalah yang paling bawah.
 
 ## Yang belum final
 
-- **Desain HR** sudah final untuk 11 layar. Tab tambahan selain yang aktif belum didesain, diurus frontend.
-- **Tab selain yang aktif** di halaman Superadmin belum didesain. Diurus tim frontend mengikuti daftar tab di bagian Role Superadmin.
-- **Nilai radius, spacing, dan lebar layout** belum diekspor dari Figma. Ukuran yang tertulis di dokumen ini berasal dari spesifikasi desain, perlu dicek ulang di Figma sebelum diimplementasikan.
+- **Nama file "/ Sketch"** di sebagian frame Superadmin. Isinya sudah final, nama bisa dirapikan kapan saja.
+- **Duplikat di zip:** Kompetensi (4 frame) ada di dua zip dengan isi sama. Template ada dengan dua nama ("Sertifikat - Template" dan "Sertifikasi - Template"). Pakai salah satu.
+- **Status "Menunggu persetujuan"** di Sertifikasi - Perpanjangan: netral, sampai ada aturan batas waktu dari pembimbing. Jangan memakai merah.
+- **Format file Laporan** (PDF, XLSX): harus netral. Beberapa frame masih berwarna dan perlu diperbaiki.
+- **Footer dan avatar Superadmin:** pastikan konsisten di semua frame Superadmin (Rina Wibowo, RW).
+- **Program Pembelajaran Opsional (HR):** sesuai keputusan, berupa kartu tanpa tenggat. Frame yang ada masih tabel dan perlu diubah.
+- **Metode login, data sertifikat, dan warna angka ringkasan** masih menunggu keputusan pembimbing (lihat bagian Keputusan).
+- **Nilai radius, spacing, dan lebar layout** belum diekspor dari Figma. Ukuran di dokumen ini berasal dari spesifikasi desain, perlu dicek ulang di Figma sebelum diimplementasikan.
