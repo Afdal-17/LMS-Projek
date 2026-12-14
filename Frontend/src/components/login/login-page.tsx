@@ -3,10 +3,11 @@
 import {
   ArrowUpRight,
   BookOpenCheck,
-  Globe2,
   ShieldCheck,
 } from "lucide-react";
 import { useState } from "react";
+import { LanguageSwitcher } from "@/components/layout/language-switcher";
+import type { EmployeeLocale } from "@/lib/employee-locale";
 import { LearningMascot } from "./learning-mascot";
 import { LoginForm } from "./login-form";
 
@@ -65,47 +66,8 @@ const translations = {
   },
 } as const;
 
-type Locale = keyof typeof translations;
-
-function LanguageFlag({ locale }: { locale: Locale }) {
-  if (locale === "id") {
-    return (
-      <svg
-        aria-hidden="true"
-        className="h-3 w-[18px] shrink-0"
-        viewBox="0 0 24 16"
-      >
-        <path d="M0 0h24v8H0z" fill="#CE1126" />
-        <path d="M0 8h24v8H0z" fill="#fff" />
-      </svg>
-    );
-  }
-
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-[10px] w-5 shrink-0"
-      viewBox="0 0 60 30"
-    >
-      <path d="M0 0h60v30H0z" fill="#012169" />
-      <path
-        d="m0 0 60 30M60 0 0 30"
-        stroke="#fff"
-        strokeWidth="6"
-      />
-      <path
-        d="m0 0 60 30M60 0 0 30"
-        stroke="#C8102E"
-        strokeWidth="2.5"
-      />
-      <path d="M30 0v30M0 15h60" stroke="#fff" strokeWidth="10" />
-      <path d="M30 0v30M0 15h60" stroke="#C8102E" strokeWidth="6" />
-    </svg>
-  );
-}
-
 export default function LoginPage() {
-  const [locale, setLocale] = useState<Locale>("id");
+  const [locale, setLocale] = useState<EmployeeLocale>("id");
   const copy = translations[locale];
   const [ssoNotice, setSsoNotice] = useState("");
 
@@ -151,35 +113,16 @@ export default function LoginPage() {
 
       <section className="relative flex min-h-[620px] flex-col px-6 py-6 sm:px-10 lg:min-h-screen lg:px-12">
         <div className="flex justify-end">
-          <div
-            aria-label={copy.language}
-            className="intro-rise flex items-center gap-1"
-            role="group"
-          >
-            <Globe2
-              aria-hidden="true"
-              className="mr-2 size-4 text-text-secondary"
-            />
-            {(["id", "en"] as const).map((option) => (
-              <button
-                aria-pressed={locale === option}
-                className={`inline-flex min-w-10 items-center justify-center gap-1.5 border-b-2 px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link ${
-                  locale === option
-                    ? "border-brand-navy text-brand-navy"
-                    : "border-transparent text-text-secondary hover:text-text-primary"
-                }`}
-                key={option}
-                onClick={() => {
-                  setLocale(option);
-                  setSsoNotice("");
-                }}
-                type="button"
-              >
-                <LanguageFlag locale={option} />
-                <span>{option.toUpperCase()}</span>
-              </button>
-            ))}
-          </div>
+          <LanguageSwitcher
+            ariaLabel={copy.language}
+            className="intro-rise gap-1"
+            locale={locale}
+            onLocaleChange={(nextLocale) => {
+              setLocale(nextLocale);
+              setSsoNotice("");
+            }}
+            showGlobe
+          />
         </div>
 
         <div className="flex flex-1 items-center justify-center py-10">
