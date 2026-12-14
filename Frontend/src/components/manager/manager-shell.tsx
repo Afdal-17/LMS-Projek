@@ -24,7 +24,8 @@ type ManagerPage =
   | "evaluations"
   | "competencies"
   | "recommendations"
-  | "reports";
+  | "reports"
+  | "profile";
 
 type ManagerShellProps = {
   activePage: ManagerPage;
@@ -102,6 +103,7 @@ const navigation = [
   },
   {
     id: "profile",
+    href: "/profile?role=manager",
     idLabel: "Profil & Preferensi",
     enLabel: "Profile & Preferences",
     icon: UserRound,

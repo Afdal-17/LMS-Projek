@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { EmployeeShell } from "@/components/layout/employee-shell";
+import { ManagerShell } from "@/components/manager/manager-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
 
 const translations = {
@@ -14,7 +16,7 @@ const translations = {
       email: "Email kerja",
       department: "Departemen",
       jobTitle: "Jabatan",
-      manager: "Manager",
+      manager: "Atasan",
       employmentStatus: "Status kerja",
     },
     employee: {
@@ -23,6 +25,13 @@ const translations = {
       department: "Logistik",
       jobTitle: "Staf Gudang",
       manager: "Agus Pratama",
+    },
+    managerData: {
+      fullName: "Rina Wulandari",
+      email: "rina.wulandari@perusahaan.co.id",
+      department: "Logistik",
+      jobTitle: "Manager",
+      manager: "Hendra Wijaya",
     },
     active: "Aktif",
     contactHr: "Untuk perubahan data, hubungi HR.",
@@ -56,6 +65,13 @@ const translations = {
       jobTitle: "Warehouse Staff",
       manager: "Agus Pratama",
     },
+    managerData: {
+      fullName: "Rina Wulandari",
+      email: "rina.wulandari@perusahaan.co.id",
+      department: "Logistics",
+      jobTitle: "Manager",
+      manager: "Hendra Wijaya",
+    },
     active: "Active",
     contactHr: "Contact HR to update your information.",
     languagePreference: "Language preference",
@@ -73,27 +89,82 @@ const translations = {
 
 export default function ProfilePage() {
   const { locale, setLocale } = useEmployeeLocale();
+  const searchParams = useSearchParams();
+  const isManager = searchParams.get("role") === "manager";
   const [actionNotice, setActionNotice] = useState("");
   const copy = translations[locale];
+  const data = isManager ? copy.managerData : copy.employee;
 
   const employeeRows = [
-    { label: copy.fields.fullName, value: copy.employee.fullName },
-    { label: copy.fields.email, value: copy.employee.email },
-    { label: copy.fields.department, value: copy.employee.department },
-    { label: copy.fields.jobTitle, value: copy.employee.jobTitle },
-    { label: copy.fields.manager, value: copy.employee.manager },
+    { label: copy.fields.fullName, value: data.fullName },
+    { label: copy.fields.email, value: data.email },
+    { label: copy.fields.department, value: data.department },
+    { label: copy.fields.jobTitle, value: data.jobTitle },
+    { label: copy.fields.manager, value: data.manager },
   ];
 
   return (
-    <EmployeeShell
-      activePage="profile"
-      locale={locale}
-      onLocaleChange={(nextLocale) => {
-        setLocale(nextLocale);
-        setActionNotice("");
-      }}
-      pageTitle={copy.pageTitle}
-    >
+    <div lang={locale}>
+      {isManager ? (
+        <ManagerShell
+          activePage="profile"
+          locale={locale}
+          onLocaleChange={(nextLocale) => {
+            setLocale(nextLocale);
+            setActionNotice("");
+          }}
+          pageTitle={copy.pageTitle}
+        >
+          <ProfileContent
+            actionNotice={actionNotice}
+            copy={copy}
+            employeeRows={employeeRows}
+            locale={locale}
+            setActionNotice={setActionNotice}
+            setLocale={setLocale}
+          />
+        </ManagerShell>
+      ) : (
+        <EmployeeShell
+          activePage="profile"
+          locale={locale}
+          onLocaleChange={(nextLocale) => {
+            setLocale(nextLocale);
+            setActionNotice("");
+          }}
+          pageTitle={copy.pageTitle}
+        >
+          <ProfileContent
+            actionNotice={actionNotice}
+            copy={copy}
+            employeeRows={employeeRows}
+            locale={locale}
+            setActionNotice={setActionNotice}
+            setLocale={setLocale}
+          />
+        </EmployeeShell>
+      )}
+    </div>
+  );
+}
+
+function ProfileContent({
+  actionNotice,
+  copy,
+  employeeRows,
+  locale,
+  setActionNotice,
+  setLocale,
+}: {
+  actionNotice: string;
+  copy: typeof translations["id"] | typeof translations["en"];
+  employeeRows: { label: string; value: string }[];
+  locale: "id" | "en";
+  setActionNotice: (val: string) => void;
+  setLocale: (locale: "id" | "en") => void;
+}) {
+  return (
+    <>
       <p className="text-sm leading-5 text-text-secondary">{copy.subtitle}</p>
 
       <section aria-labelledby="employee-data-heading" className="mt-6 max-w-[640px]">
@@ -201,6 +272,6 @@ export default function ProfilePage() {
           </button>
         </div>
       )}
-    </EmployeeShell>
+    </>
   );
 }
