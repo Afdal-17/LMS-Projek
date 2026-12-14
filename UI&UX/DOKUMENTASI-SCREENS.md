@@ -10,6 +10,8 @@ File ini menjelaskan referensi desain di folder `UI&UX/screens/`: layar **Karyaw
   - `UI&UX/screens/superadmin/` (13 layar Superadmin)
   - `UI&UX/screens/hr/` (11 layar HR, plus Gap Analysis)
   - `UI&UX/screens/template/` (9 template reusable)
+  - `UI&UX/screens/Logo/` (logo navy dan putih, SVG)
+  - `UI&UX/screens/Foto/` (foto Login dan Sidebar, JPG)
 - **Isi tiap folder:** satu subfolder per layar, berisi `Desktop.png` (1440 × 900). Evaluasi Praktik Mobile berukuran 390 × 844.
 - **Nama folder:** huruf kecil dan tanda hubung, misalnya `screens/karyawan/pembelajaran-saya/`.
 - **Cakupan:** folder `karyawan/`, `manager/`, `superadmin/`, dan `hr/` dipisah per role, supaya tim frontend bisa membedakan akses.
@@ -228,10 +230,35 @@ Semua tab di halaman HR sudah punya frame di `UI&UX/screens/hr/`, termasuk Serti
 
 Karyawan HR belum ada di folder ini, karena sidebarnya memakai folder `screens/karyawan/`.
 
+## Aset visual (logo dan foto)
+
+Semua aset ada di `UI&UX/screens/` dan dipakai lintas role. Jangan membuat salinan baru di folder role.
+
+| Aset | File | Pemakaian |
+|---|---|---|
+| Logo navy (latar terang) | `screens/Logo/Logo_Corporate_LMS.svg` | Header putih, panel kanan Login, favicon |
+| Logo putih + teks (latar navy) | `screens/Logo/Sidebar.svg` | Header sidebar navy |
+| Foto Login | `screens/Foto/Login.jpg` | Panel kiri halaman Login |
+| Foto Sidebar | `screens/Foto/Sidebar.jpg` | Eksperimen, lihat aturan di bawah |
+
+**Aturan foto:**
+- **Login:** foto latar dengan overlay navy, **opacity foto 10%**. Logo dan judul putih di atasnya.
+- **Sidebar:** foto latar dengan overlay navy, **opacity foto 5%**. Hanya untuk eksperimen (inovasi), dan dipasang di area logo saja. Area menu tetap navy polos supaya teks tetap terbaca.
+- **Halaman kerja (Main, tabel, form):** tidak ada foto.
+
+**Logo:** versi putih dan navy sudah final. Gunakan file SVG, bukan PNG, supaya tajam di semua ukuran.
+
+## Status halaman Login
+
+- **Login biasa** (email dan kata sandi): sebagai acuan sementara.
+- **Login SSO** (satu tombol "Masuk dengan SSO perusahaan"): varian alternatif. Tombol langsung redirect ke login perusahaan, tanpa layar perantara.
+- **Keputusan metode login** masih menunggu pembimbing atau tim IT. Sampai itu, dua varian tetap ada sebagai pembanding.
+
 ## Changelog
 
 | Revisi | Dikerjakan untuk | Isi |
 |---|---|---|
+| Revisi 7 | Setelah revisi 6 | Ditambahkan bagian Aset visual (logo dan foto) dengan opacity foto Login 10% dan Sidebar 5%, serta status halaman Login (biasa dan SSO). |
 | Revisi 6 | Setelah revisi 5 | Semua tab Superadmin dan HR sudah punya frame desain. Ditambahkan: Sistem - Penyimpanan, Sertifikat - Perpanjangan, dan frame tab lainnya. Dokumen diperbarui agar tidak lagi menyebut tab sebagai tugas frontend. |
 | Revisi 5 | Setelah revisi 4 | Role HR ditambahkan (11 layar + Gap Analysis). Format file Laporan (PDF, XLSX) dibuat netral, tanpa warna. Nama menu profil di semua role diseragamkan menjadi Profil & Preferensi. |
 | Revisi 4 | Setelah revisi 3 | Superadmin: 13 menu, sketsa dan desain final. Tab selain yang aktif belum didesain (diurus frontend, lihat daftar tab). Ikon Profil & Preferensi diseragamkan ke user-circle di semua role. |
