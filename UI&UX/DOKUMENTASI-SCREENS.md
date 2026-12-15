@@ -1,6 +1,6 @@
 # Dokumentasi Screens — Corporate LMS (semua role)
 
-File ini menjelaskan referensi desain di folder `UI&UX/screens/`: layar **Karyawan** (13), **Manager** (11), **Superadmin** (13), **HR** (11 menu + 1 tab tambahan), dan **template** reusable (9). Dokumen ini dipakai tim frontend (Next.js + TypeScript + Tailwind, sesuai PRD Bagian 12.1) sebagai acuan saat membangun halaman.
+File ini menjelaskan referensi desain di folder `UI&UX/screens/`: layar **Karyawan** (13 menu), **Manager** (11 layar: 10 desktop + Evaluasi Praktik Mobile), **Superadmin** (13 menu beserta tab), **HR** (11 menu beserta tab), dan **template** reusable (9). Dokumen ini dipakai tim frontend (Next.js + TypeScript + Tailwind, sesuai PRD Bagian 12.1) sebagai acuan saat membangun halaman.
 
 ## Sumber desain
 
@@ -41,7 +41,7 @@ Catatan: Login tidak punya header dan sidebar, karena layoutnya split screen. Na
 
 ## Struktur layout
 
-- **Sidebar:** lebar 232 px, latar navy `#142B4A`, tinggi penuh.
+- **Sidebar:** lebar 232 px, latar navy `#142B4A`, tinggi penuh. Padding atas dan bawah 32 px, supaya brand (logo dan Corporate LMS) tidak terlalu menempel di tepi atas.
 - **Nama menu profil di semua role:** tertulis **Profil & Preferensi** (bukan "Profil" saja). Halaman judul di header juga "Profil & Preferensi" atau "Profil" sesuai lebar header, tapi nama menu di sidebar wajib lengkap.
 - **Ikon menu Profil & Preferensi:** di semua role (Employee, Manager, Superadmin) memakai ikon **user-circle** (orang dalam lingkaran), 18 px, stroke 1.5. Jangan memakai ikon perisai atau kotak untuk Profil.
 - **Ikon menu lain:** setiap menu punya ikon sendiri dan tidak boleh sama dengan menu lain di role yang sama. 12 menu dengan urutan: Dashboard, Pembelajaran Saya, Pembelajaran Wajib, Pembelajaran Opsional, Jalur Belajar, Pustaka SOP, Video Tutorial, Asesmen, Kompetensi Saya, Sertifikat, Riwayat, Profil & Preferensi. Item aktif berlatar `#1E3A5F`. Footer berisi nama dan jabatan pengguna.
@@ -80,6 +80,10 @@ Skala yang dipakai: 12, 14, 16, 20, 24. Tidak ada ukuran di luar skala ini.
 
 ## Komponen
 
+- **Kontrol filter dan pencarian** (dropdown Status, Kategori, Periode, dan kolom Cari nama): tinggi 40 px, radius 4, border 1 px `#E5E7EB`, teks placeholder `#6B7280` (Body/14), teks isi `#111827`.
+- **Tombol** (utama, sekunder, Ekspor, Unduh, Simpan): tinggi 36 px, radius 4, padding horizontal 16. Teks tombol utama putih di atas latar `#142B4A`. Teks tombol sekunder `#111827` di atas latar putih dengan border 1 px `#E5E7EB`. Teks Label/14 bold.
+- **Tab:** tanpa radius dan tanpa latar. Tab aktif teks bold `#111827` dengan garis bawah 2 px navy. Tab tidak aktif teks regular `#6B7280`.
+- **Teks aksi di tabel** (Ubah, Lihat, Ingatkan, Unduh, Setujui): biru `#2563EB`, tanpa underline, tanpa border, tanpa latar.
 - **Chip status:** Label/12 medium, radius 4, padding 2 8.
   - Success: Selesai, Lulus, Aktif, Terpenuhi
   - Warning: Berjalan, Kesenjangan, Segera berakhir
@@ -87,14 +91,15 @@ Skala yang dipakai: 12, 14, 16, 20, 24. Tidak ada ukuran di luar skala ini.
   - Neutral: Wajib, Opsional, Dikonfirmasi, Belum dinilai, Terkunci
 - **Aksi di baris tabel:** teks biru `#2563EB`, 14 px, tanpa latar dan tanpa border (Button/Text).
 - **Tombol utama navy:** hanya untuk aksi utama halaman (misalnya Masuk, Kirim).
-- **Tabel:** tanpa kartu luar, garis pemisah 1 px `#E5E7EB`, lebar kolom tetap dan sama di setiap baris.
+- **Tabel:** dibungkus border luar 1 px `#E5E7EB` dengan radius 6, tanpa shadow. Garis pemisah antar baris 1 px `#E5E7EB`. Header tabel latar `#F3F4F6`. Lebar kolom tetap dan sama di setiap baris. Sama dengan tabel di layar Karyawan final.
 - **Progress bar:** tinggi 4 px, isi `#142B4A`, track `#E5E7EB`.
 - **Kartu video (Video Tutorial):** thumbnail 16:9, radius 4, ikon play lingkaran navy 40×40 dengan segitiga putih di tengah.
 
 ## Aturan visual
 
 - Flat: tanpa bayangan, gradien, emoji, atau warna dengan opacity.
-- Radius 4 untuk elemen kecil, 6 untuk panel.
+- **Radius 4 px** untuk semua kontrol: tombol, input, dropdown (select), chip, dan tombol Ekspor/Unduh.
+- **Radius 6 px** untuk panel dan border luar tabel.
 - Status selalu disertai teks, tidak hanya warna.
 - Bahasa Indonesia. Layar English belum dibuat.
 
@@ -108,7 +113,7 @@ Skala yang dipakai: 12, 14, 16, 20, 24. Tidak ada ukuran di luar skala ini.
 
 ## Role Manager
 
-Folder: `UI&UX/screens/manager/`. Isinya 11 file PNG, berukuran 1440 × 900 (kecuali Evaluasi Praktik Mobile, 390 × 844).
+Folder: `UI&UX/screens/manager/`. Isinya 11 file PNG: 10 desktop berukuran 1440 × 900, dan Evaluasi Praktik Mobile berukuran 390 × 844. Desain Evaluasi Praktik Mobile sudah final dan tidak berubah dari versi sebelumnya.
 
 | No | Folder (di screens) | Nama folder yang disarankan | Route yang diusulkan | Menu sidebar aktif |
 |---|---|---|---|---|
@@ -234,6 +239,8 @@ Karyawan HR belum ada di folder ini, karena sidebarnya memakai folder `screens/k
 
 Semua aset ada di `UI&UX/screens/` dan dipakai lintas role. Jangan membuat salinan baru di folder role.
 
+**Acuan terbaru:** file logo dan foto di bawah ini adalah versi final yang menggantikan semua versi sebelumnya. Jika menemukan file logo atau foto Login/Sidebar dengan nama atau lokasi lain, abaikan dan gunakan yang tercantum di sini.
+
 | Aset | File | Pemakaian |
 |---|---|---|
 | Logo navy (latar terang) | `screens/Logo/Logo_Corporate_LMS.svg` | Header putih, panel kanan Login, favicon |
@@ -254,10 +261,48 @@ Semua aset ada di `UI&UX/screens/` dan dipakai lintas role. Jangan membuat salin
 - **Login SSO** (satu tombol "Masuk dengan SSO perusahaan"): varian alternatif. Tombol langsung redirect ke login perusahaan, tanpa layar perantara.
 - **Keputusan metode login** masih menunggu pembimbing atau tim IT. Sampai itu, dua varian tetap ada sebagai pembanding.
 
+## Ikon menu (final, semua role)
+
+Aturan: satu konsep, satu ikon, di semua role. Ikon yang sudah dipakai untuk konsep lain tidak boleh dipakai lagi. Semua ikon dari Lucide, 18 px, stroke 1.5.
+
+| Menu | Ikon (Lucide) | Role |
+|---|---|---|
+| Dashboard | layout-grid | Semua |
+| Karyawan / Organisasi | users | HR, Superadmin |
+| Pembelajaran Saya | book-open | Karyawan |
+| Pembelajaran Wajib | book-check | Karyawan |
+| Pembelajaran Opsional | book-plus | Karyawan |
+| Program Pembelajaran / Manajemen Pembelajaran | book-open | HR, Superadmin |
+| Pantau Pembelajaran | book-open | Manager |
+| Penugasan Pelatihan | send | HR |
+| Tim Saya | users | Manager |
+| Jalur Belajar | ikon kotak dengan penanda (sesuai screenshot Superadmin) | Karyawan, Superadmin |
+| Pustaka SOP / Manajemen SOP | file-text | Karyawan, Superadmin |
+| Kepatuhan SOP | clipboard-check | HR, Manager |
+| Video Tutorial | play | Karyawan |
+| Asesmen / Hasil Asesmen | graduation-cap | Karyawan, HR, Manager, Superadmin |
+| Hasil Evaluasi Praktik | clipboard-pen | HR |
+| Kompetensi / Matriks / Gap | target | Karyawan, HR, Manager, Superadmin |
+| Kompetensi Saya | target | Karyawan |
+| Sertifikat / Sertifikasi | papan dengan lencana (sama dengan ikon Sertifikat di Karyawan dan HR) | Karyawan, HR, Superadmin |
+| Riwayat | history | Karyawan |
+| Rekomendasi | lightbulb | Manager |
+| Laporan | file-bar-chart | HR, Superadmin |
+| Laporan Tim | clipboard-list | Manager |
+| Evaluasi Praktik | play | Manager |
+| Integrasi HRIS | refresh-cw | Superadmin |
+| Akun & Akses | user-cog | Superadmin |
+| Sistem | settings | Superadmin |
+| Profil & Preferensi | user-circle | Semua |
+
 ## Changelog
 
 | Revisi | Dikerjakan untuk | Isi |
 |---|---|---|
+| Revisi 11 | Setelah revisi 10 | Ditambahkan aturan rinci untuk kontrol filter dan pencarian, tombol (tinggi, radius, warna teks), tab, dan teks aksi di tabel. |
+| Revisi 10 | Setelah revisi 9 | Zip final dicocokkan dengan isi folder: Karyawan 13 layar (termasuk Pembelajaran Saya), Manager 11 layar (termasuk Evaluasi Praktik Mobile yang sudah final), Superadmin 13 menu beserta tab, HR 11 menu beserta tab. Tabel ikon dan sidebar tetap mengikuti desain final. |
+| Revisi 9 | Setelah revisi 8 | Ditambahkan bagian Ikon menu (final, semua role): satu konsep satu ikon, ikon yang sama untuk konsep yang sama di semua role. |
+| Revisi 8 | Setelah revisi 7 | Aset Login dan Sidebar (logo dan foto) diganti dengan versi terbaru. Versi lama dihapus dari repo. Acuan Login dan Sidebar sekarang mengikuti file di folder Logo dan Foto. |
 | Revisi 7 | Setelah revisi 6 | Ditambahkan bagian Aset visual (logo dan foto) dengan opacity foto Login 10% dan Sidebar 5%, serta status halaman Login (biasa dan SSO). |
 | Revisi 6 | Setelah revisi 5 | Semua tab Superadmin dan HR sudah punya frame desain. Ditambahkan: Sistem - Penyimpanan, Sertifikat - Perpanjangan, dan frame tab lainnya. Dokumen diperbarui agar tidak lagi menyebut tab sebagai tugas frontend. |
 | Revisi 5 | Setelah revisi 4 | Role HR ditambahkan (11 layar + Gap Analysis). Format file Laporan (PDF, XLSX) dibuat netral, tanpa warna. Nama menu profil di semua role diseragamkan menjadi Profil & Preferensi. |
