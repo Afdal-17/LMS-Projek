@@ -41,7 +41,12 @@ Catatan: Login tidak punya header dan sidebar, karena layoutnya split screen. Na
 
 ## Struktur layout
 
-- **Sidebar:** lebar 232 px, latar navy `#142B4A`, tinggi penuh. Padding atas dan bawah 32 px, supaya brand (logo dan Corporate LMS) tidak terlalu menempel di tepi atas.
+- **Sidebar:** lebar 232 px, latar navy `#142B4A`, tinggi penuh. Padding atas dan bawah 32 px.
+- **Brand di sidebar (logo dan teks "Corporate LMS"):**
+  - File: `Sidebar Putih Transpara.svg` (logo putih dengan teks sudah termasuk).
+  - Teks: **Heading/20, bold (700)**, putih. Lebih besar dan lebih tebal dari nama menu (Body/14), supaya brand terbaca sebagai identitas.
+  - **Sejajar dengan menu:** ikon logo dimulai dari garis x yang sama dengan ikon menu (padding kiri 24 px). Jangan digeser ke kanan.
+  - Jarak dari tepi atas 32 px, lalu garis pemisah tipis 1 px `rgba(255,255,255,0.12)` sebelum menu pertama.
 - **Nama menu profil di semua role:** tertulis **Profil & Preferensi** (bukan "Profil" saja). Halaman judul di header juga "Profil & Preferensi" atau "Profil" sesuai lebar header, tapi nama menu di sidebar wajib lengkap.
 - **Ikon menu Profil & Preferensi:** di semua role (Employee, Manager, Superadmin) memakai ikon **user-circle** (orang dalam lingkaran), 18 px, stroke 1.5. Jangan memakai ikon perisai atau kotak untuk Profil.
 - **Ikon menu lain:** setiap menu punya ikon sendiri dan tidak boleh sama dengan menu lain di role yang sama. 12 menu dengan urutan: Dashboard, Pembelajaran Saya, Pembelajaran Wajib, Pembelajaran Opsional, Jalur Belajar, Pustaka SOP, Video Tutorial, Asesmen, Kompetensi Saya, Sertifikat, Riwayat, Profil & Preferensi. Item aktif berlatar `#1E3A5F`. Footer berisi nama dan jabatan pengguna.
@@ -200,6 +205,16 @@ Sidebar Superadmin berisi 13 item, dengan urutan: Dashboard, Organisasi, Akun & 
 
 Frontend memakai satu komponen tab untuk semua halaman ini. Tab aktif memakai teks bold `#111827` dengan garis bawah 2px navy.
 
+### Template desain sertifikat (dokumen cetak)
+
+File: `UI&UX/screens/template/Template Sertifikat.png`. Ini contoh bentuk sertifikat yang diunduh karyawan, **bukan layar aplikasi**. Dipakai sebagai referensi oleh tim yang membuat generator PDF.
+
+- **Placeholder data** (diisi sistem saat terbit, nama dalam bahasa Indonesia): `{NAMA_KARYAWAN}`, `{NAMA_PROGRAM}`, `{TANGGAL_TERBIT}`, `{TANGGAL_BERAKHIR}`, `{ID_VERIFIKASI}`, `{TANDA_TANGAN}` (dua kotak), `{STATUS_KETERANGAN}` (pojok kanan atas, kosong untuk sertifikat aktif).
+- **Label tanggal:** "Tanggal Terbit" dan "Tanggal Berakhir" (sesuai istilah di tabel Sertifikat Terbit).
+- **Dua penandatangan:** Kepala HR (Departemen Sumber Daya Manusia) dan Kepala Divisi (Divisi Operasional).
+- **Verification ID:** tampil sebagai teks dan QR code di tengah bawah, sesuai PRD 7.9.
+- **Latar:** foto gedung dengan overlay navy dan ornamen biru. Ini pengecualian dari aturan "tanpa foto", khusus untuk dokumen cetak. Tidak berlaku untuk layar aplikasi.
+
 ### Template reusable (`UI&UX/screens/template/`)
 
 Aksi dan filter di setiap layar memakai template ini, bukan desain per halaman: Modal Konfirmasi (Netral dan Bahaya), Modal Form, Filter dan Ekspor, Drawer Detail, Viewer SOP, Toast, Picker, Unggah Dokumen, dan State Kosong dan Error.
@@ -243,8 +258,8 @@ Semua aset ada di `UI&UX/screens/` dan dipakai lintas role. Jangan membuat salin
 
 | Aset | File | Pemakaian |
 |---|---|---|
-| Logo navy (latar terang) | `screens/Logo/Logo_Corporate_LMS.svg` | Header putih, panel kanan Login, favicon |
-| Logo putih + teks (latar navy) | `screens/Logo/Sidebar.svg` | Header sidebar navy |
+| Logo navy (latar terang) | `screens/Logo/Logo App Corporate LMS.svg` | Header putih, panel kanan Login, favicon |
+| Logo putih + teks (latar navy) | `screens/Logo/Sidebar Putih Transpara.svg` | Brand di sidebar navy (lihat aturan di bawah) |
 | Foto Login | `screens/Foto/Login.jpg` | Panel kiri halaman Login |
 | Foto Sidebar | `screens/Foto/Sidebar.jpg` | Eksperimen, lihat aturan di bawah |
 
@@ -253,7 +268,15 @@ Semua aset ada di `UI&UX/screens/` dan dipakai lintas role. Jangan membuat salin
 - **Sidebar:** foto latar dengan overlay navy, **opacity foto 5%**. Hanya untuk eksperimen (inovasi), dan dipasang di area logo saja. Area menu tetap navy polos supaya teks tetap terbaca.
 - **Halaman kerja (Main, tabel, form):** tidak ada foto.
 
-**Logo:** versi putih dan navy sudah final. Gunakan file SVG, bukan PNG, supaya tajam di semua ukuran.
+**Logo:** versi navy dan putih sudah final. Gunakan file SVG, bukan PNG, supaya tajam di semua ukuran. Logo navy harus transparan (tanpa kotak putih) dan memakai warna `#142B4A`.
+
+## Ukuran logo aplikasi
+
+- **Halaman Login (panel kiri):** logo putih 64 px tinggi, di tengah, di atas judul "Selamat Datang di Corporate LMS".
+- **Halaman Login (panel kanan):** tidak ada logo, cukup judul "Masuk".
+- **Sidebar:** logo tetap sejajar dengan ikon menu (lihat aturan brand di sidebar). Jangan dibuat lebih besar dari tinggi item menu, karena akan merusak tata letak 13 menu.
+- **Header halaman lain:** tidak ada logo. Judul halaman dan avatar saja.
+- **Favicon dan tab browser:** 32 px dan 16 px, memakai file navy dengan latar navy `#142B4A` dan radius 6 px.
 
 ## Status halaman Login
 
@@ -299,6 +322,11 @@ Aturan: satu konsep, satu ikon, di semua role. Ikon yang sudah dipakai untuk kon
 
 | Revisi | Dikerjakan untuk | Isi |
 |---|---|---|
+| Revisi 16 | Setelah revisi 15 | Ditambahkan aturan ukuran logo aplikasi: Login 64 px tinggi, sidebar sejajar menu, favicon 32 dan 16 px dengan latar navy. |
+| Revisi 15 | Setelah revisi 14 | Brand di sidebar wajib sejajar dengan ikon menu (padding kiri 24 px) dan lebih besar dari menu: Heading/20 bold. Nama file aset disesuaikan dengan folder terbaru (Logo App Corporate LMS, Sidebar Putih Transpara, Template Sertifikat). |
+| Revisi 14 | Setelah revisi 13 | Template desain sertifikat diganti ke versi final (Sertifikat_Desain.png). Layar konfigurasi template sertifikat (Superadmin, Sertifikasi - Konfigurasi Template) sudah tersedia. |
+| Revisi 13 | Setelah revisi 12 | Placeholder sertifikat dibakukan dalam bahasa Indonesia: `{ID_VERIFIKASI}`, dan `{STATUS_KETERANGAN}` di pojok kanan atas. Logo sertifikat boleh memakai kapsul kaca (keputusan desain, berbeda dari logo aplikasi). |
+| Revisi 12 | Setelah revisi 11 | Ditambahkan template desain sertifikat (dokumen cetak) dengan placeholder data, label Tanggal Terbit dan Tanggal Berakhir, dua penandatangan, dan verification ID dengan QR code. |
 | Revisi 11 | Setelah revisi 10 | Ditambahkan aturan rinci untuk kontrol filter dan pencarian, tombol (tinggi, radius, warna teks), tab, dan teks aksi di tabel. |
 | Revisi 10 | Setelah revisi 9 | Zip final dicocokkan dengan isi folder: Karyawan 13 layar (termasuk Pembelajaran Saya), Manager 11 layar (termasuk Evaluasi Praktik Mobile yang sudah final), Superadmin 13 menu beserta tab, HR 11 menu beserta tab. Tabel ikon dan sidebar tetap mengikuti desain final. |
 | Revisi 9 | Setelah revisi 8 | Ditambahkan bagian Ikon menu (final, semua role): satu konsep satu ikon, ikon yang sama untuk konsep yang sama di semua role. |
