@@ -5,74 +5,105 @@ import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
 import { ChevronDown, Search } from "lucide-react";
 
-const translations = {
-  id: {
-    pageTitle: "Manajemen Pembelajaran",
-    subtitle: "Kelola kursus, pelajaran, video, dan materi.",
-    tabs: {
-      courses: "Kursus",
-      lessons: "Pelajaran",
-      videos: "Video",
-      materials: "Materi",
+  const translations = {
+    id: {
+      pageTitle: "Manajemen Pembelajaran",
+      subtitle: "Kelola kursus, pelajaran, video, dan materi.",
+      tabs: {
+        courses: "Kursus",
+        lessons: "Pelajaran",
+        videos: "Video",
+        materials: "Materi",
+      },
+      categoryFilter: "Kategori",
+      courseFilter: "Kursus",
+      typeFilter: "Tipe",
+      searchPlaceholder: "Cari judul",
+      tableCourses: {
+        title: "Judul",
+        category: "Kategori",
+        lessons: "Jumlah pelajaran",
+        duration: "Durasi",
+        status: "Status",
+        action: "Aksi",
+      },
+      tableLessons: {
+        title: "Judul Pelajaran",
+        course: "Kursus",
+        duration: "Durasi",
+        type: "Tipe",
+        status: "Status",
+        action: "Aksi",
+      },
+      statuses: {
+        published: "Terbit",
+        draft: "Draf",
+      },
+      edit: "Ubah",
+      notice: (action: string) => `Aksi "${action}" belum terhubung ke backend.`,
     },
-    categoryFilter: "Kategori",
-    searchPlaceholder: "Cari judul",
-    table: {
-      title: "Judul",
-      category: "Kategori",
-      lessons: "Jumlah pelajaran",
-      duration: "Durasi",
-      status: "Status",
-      action: "Aksi",
+    en: {
+      pageTitle: "Learning Management",
+      subtitle: "Manage courses, lessons, videos, and materials.",
+      tabs: {
+        courses: "Courses",
+        lessons: "Lessons",
+        videos: "Videos",
+        materials: "Materials",
+      },
+      categoryFilter: "Category",
+      courseFilter: "Course",
+      typeFilter: "Type",
+      searchPlaceholder: "Search title",
+      tableCourses: {
+        title: "Title",
+        category: "Category",
+        lessons: "Lessons count",
+        duration: "Duration",
+        status: "Status",
+        action: "Action",
+      },
+      tableLessons: {
+        title: "Lesson Title",
+        course: "Course",
+        duration: "Duration",
+        type: "Type",
+        status: "Status",
+        action: "Action",
+      },
+      statuses: {
+        published: "Published",
+        draft: "Draft",
+      },
+      edit: "Edit",
+      notice: (action: string) => `Action "${action}" is not connected to backend yet.`,
     },
-    statuses: {
-      published: "Terbit",
-      draft: "Draf",
-    },
-    edit: "Ubah",
-    notice: (action: string) => `Aksi "${action}" belum terhubung ke backend.`,
-  },
-  en: {
-    pageTitle: "Learning Management",
-    subtitle: "Manage courses, lessons, videos, and materials.",
-    tabs: {
-      courses: "Courses",
-      lessons: "Lessons",
-      videos: "Videos",
-      materials: "Materials",
-    },
-    categoryFilter: "Category",
-    searchPlaceholder: "Search title",
-    table: {
-      title: "Title",
-      category: "Category",
-      lessons: "Lessons count",
-      duration: "Duration",
-      status: "Status",
-      action: "Action",
-    },
-    statuses: {
-      published: "Published",
-      draft: "Draft",
-    },
-    edit: "Edit",
-    notice: (action: string) => `Action "${action}" is not connected to backend yet.`,
-  },
-} as const;
+  } as const;
 
-const coursesData = [
-  { title: "Orientasi Karyawan Baru", category: "Orientasi", lessons: 8, duration: "120 menit", status: "Terbit" },
-  { title: "Keselamatan dan Kesehatan Kerja", category: "Keselamatan", lessons: 6, duration: "90 menit", status: "Terbit" },
-  { title: "Dasar Pelayanan Pelanggan", category: "Layanan", lessons: 5, duration: "75 menit", status: "Draf" },
-  { title: "Pengelolaan Data Karyawan", category: "Administrasi", lessons: 4, duration: "60 menit", status: "Terbit" },
-  { title: "Etika dan Budaya Kerja", category: "Kepatuhan", lessons: 3, duration: "45 menit", status: "Draf" },
-];
+  const coursesData = [
+    { title: "Orientasi Karyawan Baru", category: "Orientasi", lessons: 8, duration: "120 menit", status: "Terbit" },
+    { title: "Keselamatan dan Kesehatan Kerja", category: "Keselamatan", lessons: 6, duration: "90 menit", status: "Terbit" },
+    { title: "Dasar Pelayanan Pelanggan", category: "Layanan", lessons: 5, duration: "75 menit", status: "Draf" },
+    { title: "Pengelolaan Data Karyawan", category: "Administrasi", lessons: 4, duration: "60 menit", status: "Terbit" },
+    { title: "Etika dan Budaya Kerja", category: "Kepatuhan", lessons: 3, duration: "45 menit", status: "Draf" },
+  ];
+
+  const lessonsData = [
+    { title: "Pengantar K3 Konstruksi", course: "Keselamatan dan Kesehatan Kerja", duration: "15 menit", type: "Video", status: "Terbit" },
+    { title: "Penggunaan Alat Pelindung Diri (APD)", course: "Keselamatan dan Kesehatan Kerja", duration: "20 menit", type: "Video", status: "Terbit" },
+    { title: "Prosedur Evakuasi Darurat", course: "Keselamatan dan Kesehatan Kerja", duration: "25 menit", type: "Dokumen", status: "Terbit" },
+    { title: "Standar Pelayanan Prima", course: "Dasar Pelayanan Pelanggan", duration: "15 menit", type: "Video", status: "Draf" },
+    { title: "Komunikasi Efektif dengan Pelanggan", course: "Dasar Pelayanan Pelanggan", duration: "30 menit", type: "Video", status: "Terbit" },
+    { title: "Pengenalan Perusahaan dan Nilai Inti", course: "Orientasi Karyawan Baru", duration: "20 menit", type: "Dokumen", status: "Terbit" },
+  ];
 
 export default function LearningManagementPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const copy = translations[locale];
   const [activeTab, setActiveTab] = useState<"courses" | "lessons" | "videos" | "materials">("courses");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [courseFilter, setCourseFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -80,6 +111,13 @@ export default function LearningManagementPage() {
     (course) =>
       (!categoryFilter || course.category === categoryFilter) &&
       course.title.toLowerCase().includes(searchQuery.toLowerCase()),
+  );
+
+  const filteredLessons = lessonsData.filter(
+    (lesson) =>
+      (!courseFilter || lesson.course === courseFilter) &&
+      (!typeFilter || lesson.type === typeFilter) &&
+      lesson.title.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   return (
@@ -164,12 +202,12 @@ export default function LearningManagementPage() {
                 </colgroup>
                 <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
                   <tr>
-                    <th className="p-3.5">{copy.table.title}</th>
-                    <th className="p-3.5">{copy.table.category}</th>
-                    <th className="p-3.5">{copy.table.lessons}</th>
-                    <th className="p-3.5">{copy.table.duration}</th>
-                    <th className="p-3.5">{copy.table.status}</th>
-                    <th className="p-3.5">{copy.table.action}</th>
+                    <th className="p-3.5">{copy.tableCourses.title}</th>
+                    <th className="p-3.5">{copy.tableCourses.category}</th>
+                    <th className="p-3.5">{copy.tableCourses.lessons}</th>
+                    <th className="p-3.5">{copy.tableCourses.duration}</th>
+                    <th className="p-3.5">{copy.tableCourses.status}</th>
+                    <th className="p-3.5">{copy.tableCourses.action}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-default">
@@ -201,8 +239,102 @@ export default function LearningManagementPage() {
           </div>
         )}
 
+        {/* Tab 2: Pelajaran */}
+        {activeTab === "lessons" && (
+          <div className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="relative w-full sm:w-64">
+                <select
+                  aria-label={copy.courseFilter}
+                  value={courseFilter}
+                  onChange={(e) => setCourseFilter(e.target.value)}
+                  className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
+                >
+                  <option value="">{copy.courseFilter}</option>
+                  <option value="Keselamatan dan Kesehatan Kerja">Keselamatan dan Kesehatan Kerja</option>
+                  <option value="Dasar Pelayanan Pelanggan">Dasar Pelayanan Pelanggan</option>
+                  <option value="Orientasi Karyawan Baru">Orientasi Karyawan Baru</option>
+                </select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
+              </div>
+
+              <div className="relative w-full sm:w-48">
+                <select
+                  aria-label={copy.typeFilter}
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value)}
+                  className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
+                >
+                  <option value="">{copy.typeFilter}</option>
+                  <option value="Video">Video</option>
+                  <option value="Dokumen">Dokumen</option>
+                </select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
+              </div>
+
+              <div className="relative w-full sm:w-72">
+                <Search aria-hidden="true" className="absolute left-3 top-3 size-4 text-text-secondary" />
+                <input
+                  type="text"
+                  placeholder={copy.searchPlaceholder}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-10 w-full rounded-sm border border-border-default bg-white pl-9 pr-3 text-sm text-text-primary outline-none focus:border-brand-navy placeholder:text-gray-400"
+                />
+              </div>
+            </div>
+
+            <div className="overflow-x-auto border-y border-border-default">
+              <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
+                <colgroup>
+                  <col className="w-[32%]" />
+                  <col className="w-[28%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[6%]" />
+                </colgroup>
+                <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
+                  <tr>
+                    <th className="p-3.5">{copy.tableLessons.title}</th>
+                    <th className="p-3.5">{copy.tableLessons.course}</th>
+                    <th className="p-3.5">{copy.tableLessons.duration}</th>
+                    <th className="p-3.5">{copy.tableLessons.type}</th>
+                    <th className="p-3.5">{copy.tableLessons.status}</th>
+                    <th className="p-3.5">{copy.tableLessons.action}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-default">
+                  {filteredLessons.map((lesson) => (
+                    <tr key={lesson.title} className="hover:bg-surface-selected/50">
+                      <td className="p-3.5 font-medium text-text-primary">{lesson.title}</td>
+                      <td className="p-3.5 text-text-secondary truncate">{lesson.course}</td>
+                      <td className="p-3.5 text-text-secondary">{lesson.duration}</td>
+                      <td className="p-3.5 text-text-secondary">{lesson.type}</td>
+                      <td className="p-3.5">
+                        <span className="inline-flex rounded-sm bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-700">
+                          {lesson.status}
+                        </span>
+                      </td>
+                      <td className="p-3.5">
+                        <button
+                          type="button"
+                          onClick={() => setNotice(copy.notice(copy.edit))}
+                          className="text-action-link hover:underline"
+                        >
+                          {copy.edit}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         {/* Tab lainnya */}
-        {activeTab !== "courses" && (
+        {activeTab !== "courses" && activeTab !== "lessons" && (
           <div className="border border-border-default p-8 text-center text-sm text-text-secondary">
             Tab {copy.tabs[activeTab]} siap dikonfigurasi.
           </div>

@@ -4,11 +4,14 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { EmployeeShell } from "@/components/layout/employee-shell";
 import { ManagerShell } from "@/components/manager/manager-shell";
-import { useEmployeeLocale } from "@/lib/employee-locale";
+import { SuperadminShell } from "@/components/superadmin/superadmin-shell";
+import { HrShell } from "@/components/hr/hr-shell";
+import { useEmployeeLocale, type EmployeeLocale } from "@/lib/employee-locale";
 
 const translations = {
   id: {
     pageTitle: "Profil",
+    pageTitleHr: "Profil & Preferensi",
     subtitle: "Data akun Anda dikelola dari sistem kepegawaian (HRIS).",
     employeeData: "Data karyawan",
     fields: {
@@ -17,6 +20,7 @@ const translations = {
       department: "Departemen",
       jobTitle: "Jabatan",
       manager: "Atasan",
+      managerLabel: "Manager",
       employmentStatus: "Status kerja",
     },
     employee: {
@@ -33,8 +37,24 @@ const translations = {
       jobTitle: "Manager",
       manager: "Hendra Wijaya",
     },
+    superadminData: {
+      fullName: "Rina Wibowo",
+      email: "rina.wibowo@superadmin.co.id",
+      department: "Operasional",
+      jobTitle: "Administrator",
+      manager: "Agus Pratama",
+    },
+    hrData: {
+      fullName: "Nadia Putri",
+      email: "nadia.putri@contoh.co.id",
+      department: "Sumber Daya Manusia",
+      jobTitle: "Staf Pengembangan SDM",
+      manager: "Rina Wibowo",
+    },
     active: "Aktif",
+    permanentEmployee: "Karyawan tetap",
     contactHr: "Untuk perubahan data, hubungi HR.",
+    contactSuperadmin: "Untuk perubahan data, hubungi Superadmin.",
     languagePreference: "Preferensi bahasa",
     indonesian: "Bahasa Indonesia",
     english: "English",
@@ -48,6 +68,7 @@ const translations = {
   },
   en: {
     pageTitle: "Profile",
+    pageTitleHr: "Profile & Preferences",
     subtitle: "Your account data is managed by the HR information system (HRIS).",
     employeeData: "Employee information",
     fields: {
@@ -56,6 +77,7 @@ const translations = {
       department: "Department",
       jobTitle: "Job title",
       manager: "Manager",
+      managerLabel: "Manager",
       employmentStatus: "Employment status",
     },
     employee: {
@@ -72,8 +94,24 @@ const translations = {
       jobTitle: "Manager",
       manager: "Hendra Wijaya",
     },
+    superadminData: {
+      fullName: "Rina Wibowo",
+      email: "rina.wibowo@superadmin.co.id",
+      department: "Operational",
+      jobTitle: "Administrator",
+      manager: "Agus Pratama",
+    },
+    hrData: {
+      fullName: "Nadia Putri",
+      email: "nadia.putri@contoh.co.id",
+      department: "Human Resources",
+      jobTitle: "HR Development Staff",
+      manager: "Rina Wibowo",
+    },
     active: "Active",
+    permanentEmployee: "Permanent employee",
     contactHr: "Contact HR to update your information.",
+    contactSuperadmin: "Contact the Superadmin to update your information.",
     languagePreference: "Language preference",
     indonesian: "Bahasa Indonesia",
     english: "English",
@@ -91,57 +129,78 @@ export default function ProfilePage() {
   const { locale, setLocale } = useEmployeeLocale();
   const searchParams = useSearchParams();
   const isManager = searchParams.get("role") === "manager";
+  const isSuperadmin = searchParams.get("role") === "superadmin";
+  const isHr = searchParams.get("role") === "hr";
   const [actionNotice, setActionNotice] = useState("");
   const copy = translations[locale];
-  const data = isManager ? copy.managerData : copy.employee;
+  const data = isSuperadmin
+    ? copy.superadminData
+    : isHr
+      ? copy.hrData
+      : isManager
+        ? copy.managerData
+        : copy.employee;
+  // Frame: role manager & HR memakai label "Atasan"; karyawan & superadmin memakai "Manager".
+  const managerRowLabel = isManager || isHr ? copy.fields.manager : copy.fields.managerLabel;
+  const pageTitle = isHr ? copy.pageTitleHr : copy.pageTitle;
+  const contactNote = isHr ? copy.contactSuperadmin : copy.contactHr;
+  const statusValue = isHr ? copy.permanentEmployee : copy.active;
+  const statusAsBadge = !isHr;
 
   const employeeRows = [
     { label: copy.fields.fullName, value: data.fullName },
     { label: copy.fields.email, value: data.email },
     { label: copy.fields.department, value: data.department },
     { label: copy.fields.jobTitle, value: data.jobTitle },
-    { label: copy.fields.manager, value: data.manager },
+    { label: managerRowLabel, value: data.manager },
   ];
+
+  const handleLocaleChange = (nextLocale: EmployeeLocale) => {
+    setLocale(nextLocale);
+    setActionNotice("");
+  };
+
+  const profileContent = (
+    <ProfileContent
+      actionNotice={actionNotice}
+      contactNote={contactNote}
+      copy={copy}
+      employeeRows={employeeRows}
+      locale={locale}
+      setActionNotice={setActionNotice}
+      setLocale={setLocale}
+      statusAsBadge={statusAsBadge}
+      statusValue={statusValue}
+    />
+  );
 
   return (
     <div lang={locale}>
-      {isManager ? (
+      {isHr ? (
+        <HrShell activePage="profile" locale={locale} onLocaleChange={handleLocaleChange} pageTitle={pageTitle}>
+          {profileContent}
+        </HrShell>
+      ) : isSuperadmin ? (
+        <SuperadminShell activePage="profile" locale={locale} onLocaleChange={handleLocaleChange} pageTitle={pageTitle}>
+          {profileContent}
+        </SuperadminShell>
+      ) : isManager ? (
         <ManagerShell
           activePage="profile"
           locale={locale}
-          onLocaleChange={(nextLocale) => {
-            setLocale(nextLocale);
-            setActionNotice("");
-          }}
-          pageTitle={copy.pageTitle}
+          onLocaleChange={handleLocaleChange}
+          pageTitle={pageTitle}
         >
-          <ProfileContent
-            actionNotice={actionNotice}
-            copy={copy}
-            employeeRows={employeeRows}
-            locale={locale}
-            setActionNotice={setActionNotice}
-            setLocale={setLocale}
-          />
+          {profileContent}
         </ManagerShell>
       ) : (
         <EmployeeShell
           activePage="profile"
           locale={locale}
-          onLocaleChange={(nextLocale) => {
-            setLocale(nextLocale);
-            setActionNotice("");
-          }}
-          pageTitle={copy.pageTitle}
+          onLocaleChange={handleLocaleChange}
+          pageTitle={pageTitle}
         >
-          <ProfileContent
-            actionNotice={actionNotice}
-            copy={copy}
-            employeeRows={employeeRows}
-            locale={locale}
-            setActionNotice={setActionNotice}
-            setLocale={setLocale}
-          />
+          {profileContent}
         </EmployeeShell>
       )}
     </div>
@@ -150,18 +209,24 @@ export default function ProfilePage() {
 
 function ProfileContent({
   actionNotice,
+  contactNote,
   copy,
   employeeRows,
   locale,
   setActionNotice,
   setLocale,
+  statusAsBadge,
+  statusValue,
 }: {
   actionNotice: string;
+  contactNote: string;
   copy: typeof translations["id"] | typeof translations["en"];
   employeeRows: { label: string; value: string }[];
   locale: "id" | "en";
   setActionNotice: (val: string) => void;
   setLocale: (locale: "id" | "en") => void;
+  statusAsBadge: boolean;
+  statusValue: string;
 }) {
   return (
     <>
@@ -187,14 +252,18 @@ function ProfileContent({
           <div className="grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-4 border-b border-border-default py-2 text-sm">
             <dt className="text-text-secondary">{copy.fields.employmentStatus}</dt>
             <dd>
-              <span className="inline-flex rounded-sm bg-[#DCFCE7] px-2 py-1 text-xs leading-[18px] text-[#15803D]">
-                {copy.active}
-              </span>
+              {statusAsBadge ? (
+                <span className="inline-flex rounded-sm bg-[#DCFCE7] px-2 py-1 text-xs leading-[18px] text-[#15803D]">
+                  {statusValue}
+                </span>
+              ) : (
+                <span className="text-text-primary">{statusValue}</span>
+              )}
             </dd>
           </div>
         </dl>
         <p className="mt-2 text-xs leading-[18px] text-text-secondary">
-          {copy.contactHr}
+          {contactNote}
         </p>
       </section>
 

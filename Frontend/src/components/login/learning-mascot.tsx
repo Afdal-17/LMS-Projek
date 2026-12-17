@@ -12,15 +12,9 @@ export function LearningMascot() {
     >
       <title id="learning-mascot-title">Nara, maskot teman belajar</title>
       <desc id="learning-mascot-description">
-        Burung hantu bersayap memakai topi wisuda dan menukik sambil membawa
+        Burung hantu bersayap memakai topi proyek dan menukik sambil membawa
         buku.
       </desc>
-      <path
-        d="m122 25-5-14m43 11V5m43 23 5-16"
-        stroke="#8FB0D8"
-        strokeLinecap="round"
-        strokeWidth="4"
-      />
       <g transform="rotate(12 160 140)">
         <g className={styles.wingLeft}>
           <path
@@ -69,18 +63,27 @@ export function LearningMascot() {
           d="M99 142c17-17 36-25 61-25s44 8 61 25v38c-16 20-37 30-61 30s-45-10-61-30v-38Z"
           fill="#D6E4F6"
         />
+        {/* Topi proyek (helm konstruksi): kubah kuning + pinggiran lebar + 3 bilah berujung datar di puncak, sinkron dengan logo */}
         <path
-          d="m105 54 55-25 55 25-55 25-55-25Z"
-          fill="#1E3A5F"
+          d="M118 56a42 28 0 0 1 84 0"
+          fill="#FFC93C"
           stroke="#142B4A"
           strokeLinejoin="round"
           strokeWidth="5"
         />
         <path
-          d="M160 53v25"
+          d="M102 56h116l-6 14H108l-6-14Z"
+          fill="#FFC93C"
           stroke="#142B4A"
-          strokeLinecap="round"
+          strokeLinejoin="round"
           strokeWidth="5"
+        />
+        <path
+          d="M122 17h18l6 25h-10l-14-25ZM150 14h20l-5 28h-10l-5-28ZM198 17h-18l-6 25h10l14-25Z"
+          fill="#FFC93C"
+          stroke="#142B4A"
+          strokeLinejoin="round"
+          strokeWidth="4"
         />
         <circle
           cx="130"

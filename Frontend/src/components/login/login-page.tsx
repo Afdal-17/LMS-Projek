@@ -2,7 +2,6 @@
 
 import {
   ArrowUpRight,
-  BookOpenCheck,
   ShieldCheck,
 } from "lucide-react";
 import { useState } from "react";
@@ -77,13 +76,26 @@ export default function LoginPage() {
       lang={locale}
     >
       <section className="relative isolate flex min-h-[610px] flex-col overflow-hidden bg-brand-navy px-6 py-7 text-white sm:px-10 lg:min-h-screen lg:px-[7.3%] lg:py-9">
-        <header className="intro-rise relative z-10 flex items-center gap-2.5">
-          <span className="flex size-9 items-center justify-center rounded-sm bg-white text-brand-navy">
-            <BookOpenCheck aria-hidden="true" className="size-5" />
-          </span>
-          <span className="text-sm font-semibold tracking-wide">
-            {copy.brand}
-          </span>
+        {/* Foto latar panel kiri (ditambahkan sesuai desain login) */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage: "url('/Login.jpg')",
+            backgroundPosition: "center",
+            backgroundSize: "cover",
+            opacity: 0.3,
+          }}
+        />
+
+        <header className="intro-rise relative z-10 flex items-center">
+          <img
+            alt={copy.brand}
+            className="h-11 w-auto"
+            height={200}
+            src="/Sidebar.svg"
+            width={600}
+          />
         </header>
 
         <div className="relative z-10 mx-auto grid w-full max-w-[760px] flex-1 items-center gap-6 py-9 lg:grid-cols-[minmax(0,1.1fr)_minmax(245px,0.9fr)] lg:gap-5">

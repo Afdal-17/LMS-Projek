@@ -129,19 +129,37 @@ export function ManagerShell({
   return (
     <div className="min-h-screen bg-white lg:flex" lang={locale}>
       <aside
-        className={`bg-brand-navy text-white ${
+        className={`relative bg-brand-navy text-white ${
           compactMobile
             ? "hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[232px] lg:flex-col"
             : "lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[232px] lg:flex-col"
         }`}
       >
-        <div className="flex h-14 items-center px-5">
-          <span className="text-base font-semibold">Corporate LMS</span>
+        {/* Foto latar sidebar (desain baru): overlay navy, foto tampil menyeluruh */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage: "url('/Sidebar.jpg')",
+            backgroundPosition: "top center",
+            backgroundSize: "cover",
+            opacity: 0.15,
+          }}
+        />
+
+        <div className="relative flex h-14 items-center px-5">
+          <img
+            alt="Corporate LMS"
+            className="h-11 w-auto"
+            height={200}
+            src="/Sidebar.svg"
+            width={600}
+          />
         </div>
 
         <nav
           aria-label={copy.navigation}
-          className="flex gap-1 overflow-x-auto px-2 pb-3 lg:mt-5 lg:flex-col lg:overflow-visible lg:px-2"
+          className="relative flex gap-1 overflow-x-auto px-2 pb-3 lg:mt-5 lg:flex-col lg:overflow-visible lg:px-2"
         >
           {navigation.map(({ id, href, idLabel, enLabel, icon: Icon }) => {
             const active = id === activePage;
@@ -178,7 +196,7 @@ export function ManagerShell({
           })}
         </nav>
 
-        <div className="hidden px-5 pb-8 pt-8 text-sm lg:mt-auto lg:block">
+        <div className="relative hidden px-5 pb-8 pt-8 text-sm lg:mt-auto lg:block">
           <p>Rina Wulandari</p>
           <p className="mt-1 text-xs text-[#D6E4F6]">{copy.jobTitle}</p>
         </div>
