@@ -35,6 +35,22 @@ import { ChevronDown, Search } from "lucide-react";
         status: "Status",
         action: "Aksi",
       },
+      tableVideos: {
+        title: "Judul Video",
+        course: "Kursus",
+        duration: "Durasi",
+        resolution: "Resolusi",
+        status: "Status",
+        action: "Aksi",
+      },
+      tableMaterials: {
+        title: "Judul Materi",
+        course: "Kursus",
+        format: "Format",
+        size: "Ukuran",
+        status: "Status",
+        action: "Aksi",
+      },
       statuses: {
         published: "Terbit",
         draft: "Draf",
@@ -71,6 +87,22 @@ import { ChevronDown, Search } from "lucide-react";
         status: "Status",
         action: "Action",
       },
+      tableVideos: {
+        title: "Video Title",
+        course: "Course",
+        duration: "Duration",
+        resolution: "Resolution",
+        status: "Status",
+        action: "Action",
+      },
+      tableMaterials: {
+        title: "Material Title",
+        course: "Course",
+        format: "Format",
+        size: "Size",
+        status: "Status",
+        action: "Action",
+      },
       statuses: {
         published: "Published",
         draft: "Draft",
@@ -97,6 +129,14 @@ import { ChevronDown, Search } from "lucide-react";
     { title: "Pengenalan Perusahaan dan Nilai Inti", course: "Orientasi Karyawan Baru", duration: "20 menit", type: "Dokumen", status: "Terbit" },
   ];
 
+  const videosData = [
+    { title: "Mengenal Sistem LMS", course: "Orientasi Karyawan Baru", duration: "04:30", resolution: "1080p", status: "Terbit" },
+    { title: "Pengantar K3 Konstruksi", course: "Keselamatan dan Kesehatan Kerja", duration: "15:00", resolution: "1080p", status: "Terbit" },
+    { title: "Penggunaan Alat Pelindung Diri (APD)", course: "Keselamatan dan Kesehatan Kerja", duration: "20:00", resolution: "720p", status: "Terbit" },
+    { title: "Standar Pelayanan Prima", course: "Dasar Pelayanan Pelanggan", duration: "15:00", resolution: "1080p", status: "Draf" },
+    { title: "Komunikasi Efektif dengan Pelanggan", course: "Dasar Pelayanan Pelanggan", duration: "30:00", resolution: "1080p", status: "Terbit" },
+  ];
+
 export default function LearningManagementPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const copy = translations[locale];
@@ -118,6 +158,25 @@ export default function LearningManagementPage() {
       (!courseFilter || lesson.course === courseFilter) &&
       (!typeFilter || lesson.type === typeFilter) &&
       lesson.title.toLowerCase().includes(searchQuery.toLowerCase()),
+  );
+
+  const filteredVideos = videosData.filter(
+    (video) =>
+      (!courseFilter || video.course === courseFilter) &&
+      video.title.toLowerCase().includes(searchQuery.toLowerCase()),
+  );
+
+  const materialsData = [
+    { title: "Modul Orientasi Karyawan Baru", course: "Orientasi Karyawan Baru", format: "PDF", size: "2.4 MB", status: "Terbit" },
+    { title: "Panduan Keselamatan Kerja K3", course: "Keselamatan dan Kesehatan Kerja", format: "PDF", size: "4.1 MB", status: "Terbit" },
+    { title: "SOP Pelayanan Pelanggan", course: "Dasar Pelayanan Pelanggan", format: "PDF", size: "1.8 MB", status: "Draf" },
+    { title: "Kebijakan Data Karyawan", course: "Pengelolaan Data Karyawan", format: "DOCX", size: "950 KB", status: "Terbit" },
+  ];
+
+  const filteredMaterials = materialsData.filter(
+    (material) =>
+      (!courseFilter || material.course === courseFilter) &&
+      material.title.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   return (
@@ -333,8 +392,169 @@ export default function LearningManagementPage() {
           </div>
         )}
 
+        {/* Tab 3: Video */}
+        {activeTab === "videos" && (
+          <div className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="relative w-full sm:w-64">
+                <select
+                  aria-label={copy.courseFilter}
+                  value={courseFilter}
+                  onChange={(e) => setCourseFilter(e.target.value)}
+                  className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
+                >
+                  <option value="">{copy.courseFilter}</option>
+                  <option value="Orientasi Karyawan Baru">Orientasi Karyawan Baru</option>
+                  <option value="Keselamatan dan Kesehatan Kerja">Keselamatan dan Kesehatan Kerja</option>
+                  <option value="Dasar Pelayanan Pelanggan">Dasar Pelayanan Pelanggan</option>
+                </select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
+              </div>
+
+              <div className="relative w-full sm:w-72">
+                <Search aria-hidden="true" className="absolute left-3 top-3 size-4 text-text-secondary" />
+                <input
+                  type="text"
+                  placeholder={copy.searchPlaceholder}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-10 w-full rounded-sm border border-border-default bg-white pl-9 pr-3 text-sm text-text-primary outline-none focus:border-brand-navy placeholder:text-gray-400"
+                />
+              </div>
+            </div>
+
+            <div className="overflow-x-auto border-y border-border-default">
+              <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
+                <colgroup>
+                  <col className="w-[32%]" />
+                  <col className="w-[28%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[6%]" />
+                </colgroup>
+                <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
+                  <tr>
+                    <th className="p-3.5">{copy.tableVideos.title}</th>
+                    <th className="p-3.5">{copy.tableVideos.course}</th>
+                    <th className="p-3.5">{copy.tableVideos.duration}</th>
+                    <th className="p-3.5">{copy.tableVideos.resolution}</th>
+                    <th className="p-3.5">{copy.tableVideos.status}</th>
+                    <th className="p-3.5">{copy.tableVideos.action}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-default">
+                  {filteredVideos.map((video) => (
+                    <tr key={video.title} className="hover:bg-surface-selected/50">
+                      <td className="p-3.5 font-medium text-text-primary">{video.title}</td>
+                      <td className="p-3.5 text-text-secondary truncate">{video.course}</td>
+                      <td className="p-3.5 text-text-secondary">{video.duration}</td>
+                      <td className="p-3.5 text-text-secondary">{video.resolution}</td>
+                      <td className="p-3.5">
+                        <span className="inline-flex rounded-sm bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-700">
+                          {video.status}
+                        </span>
+                      </td>
+                      <td className="p-3.5">
+                        <button
+                          type="button"
+                          onClick={() => setNotice(copy.notice(copy.edit))}
+                          className="text-action-link hover:underline"
+                        >
+                          {copy.edit}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* Tab 4: Materi */}
+        {activeTab === "materials" && (
+          <div className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="relative w-full sm:w-64">
+                <select
+                  aria-label={copy.courseFilter}
+                  value={courseFilter}
+                  onChange={(e) => setCourseFilter(e.target.value)}
+                  className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
+                >
+                  <option value="">{copy.courseFilter}</option>
+                  <option value="Orientasi Karyawan Baru">Orientasi Karyawan Baru</option>
+                  <option value="Keselamatan dan Kesehatan Kerja">Keselamatan dan Kesehatan Kerja</option>
+                  <option value="Dasar Pelayanan Pelanggan">Dasar Pelayanan Pelanggan</option>
+                  <option value="Pengelolaan Data Karyawan">Pengelolaan Data Karyawan</option>
+                </select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
+              </div>
+
+              <div className="relative w-full sm:w-72">
+                <Search aria-hidden="true" className="absolute left-3 top-3 size-4 text-text-secondary" />
+                <input
+                  type="text"
+                  placeholder={copy.searchPlaceholder}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-10 w-full rounded-sm border border-border-default bg-white pl-9 pr-3 text-sm text-text-primary outline-none focus:border-brand-navy placeholder:text-gray-400"
+                />
+              </div>
+            </div>
+
+            <div className="overflow-x-auto border-y border-border-default">
+              <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
+                <colgroup>
+                  <col className="w-[34%]" />
+                  <col className="w-[30%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[6%]" />
+                </colgroup>
+                <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
+                  <tr>
+                    <th className="p-3.5">{copy.tableMaterials.title}</th>
+                    <th className="p-3.5">{copy.tableMaterials.course}</th>
+                    <th className="p-3.5">{copy.tableMaterials.format}</th>
+                    <th className="p-3.5">{copy.tableMaterials.size}</th>
+                    <th className="p-3.5">{copy.tableMaterials.status}</th>
+                    <th className="p-3.5">{copy.tableMaterials.action}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-default">
+                  {filteredMaterials.map((material) => (
+                    <tr key={material.title} className="hover:bg-surface-selected/50">
+                      <td className="p-3.5 font-medium text-text-primary">{material.title}</td>
+                      <td className="p-3.5 text-text-secondary truncate">{material.course}</td>
+                      <td className="p-3.5 text-text-secondary">{material.format}</td>
+                      <td className="p-3.5 text-text-secondary">{material.size}</td>
+                      <td className="p-3.5">
+                        <span className="inline-flex rounded-sm bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-700">
+                          {material.status}
+                        </span>
+                      </td>
+                      <td className="p-3.5">
+                        <button
+                          type="button"
+                          onClick={() => setNotice(copy.notice(copy.edit))}
+                          className="text-action-link hover:underline"
+                        >
+                          {copy.edit}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         {/* Tab lainnya */}
-        {activeTab !== "courses" && activeTab !== "lessons" && (
+        {activeTab !== "courses" && activeTab !== "lessons" && activeTab !== "videos" && activeTab !== "materials" && (
           <div className="border border-border-default p-8 text-center text-sm text-text-secondary">
             Tab {copy.tabs[activeTab]} siap dikonfigurasi.
           </div>
