@@ -270,6 +270,19 @@ Semua aset ada di `UI&UX/screens/` dan dipakai lintas role. Jangan membuat salin
 
 **Logo:** versi navy dan putih sudah final. Gunakan file SVG, bukan PNG, supaya tajam di semua ukuran. Logo navy harus transparan (tanpa kotak putih) dan memakai warna `#142B4A`.
 
+## Navigasi mobile (PRD 10.1 dan 10.3)
+
+Mengikuti PRD: navigasi mobile berupa **drawer**, bukan bottom navigation.
+
+- **Header mobile (390 px):** tinggi 56 px, **sticky di atas** (`position: sticky; top: 0`, atau fixed). Tidak boleh ikut ter-scroll. Isi: tombol hamburger (menu, 24 px) di kiri, judul halaman (Heading/16), dan avatar di kanan.
+- **Drawer:** lebar 280 px, latar navy `#142B4A`, muncul dari kiri dengan overlay navy 40%. Isi menu sama dengan sidebar desktop untuk role tersebut, dengan urutan dan ikon yang sama.
+- **Logo di drawer:** `Sidebar Putih Transpara.svg`, 24 px padding kiri, 32 px padding atas, sama dengan sidebar desktop.
+- **Tutup drawer:** klik di luar overlay atau tombol close. Drawer tidak ikut ter-scroll dengan halaman.
+- **Yang tidak boleh:** bottom navigation, tombol navigasi di dalam konten yang ikut ter-scroll.
+- **Isi mobile sama dengan desktop.** Tidak ada blok yang dihapus. Baris tabel atau daftar di desktop dikonversi menjadi kartu di mobile (PRD 10.3). Setiap kartu memuat isi baris yang sama: judul, jenis, status, tenggat, dan tombol aksi.
+- **Desktop tidak memakai kartu** untuk daftar tugas. Kartu hanya dipakai di mobile.
+- **Acuan tunggal:** navigasi mobile hanya dibuat untuk **Karyawan** (frame "Navigasi Mobile - Drawer / Mobile" di grup Karyawan). Role Manager, HR, dan Superadmin **tidak perlu desain baru**. Cukup pakai pola yang sama dan ganti isi menunya dengan urutan dari sidebar desktop masing-masing role.
+
 ## Ukuran logo aplikasi
 
 - **Halaman Login (panel kiri):** logo putih 64 px tinggi, di tengah, di atas judul "Selamat Datang di Corporate LMS".
@@ -322,6 +335,9 @@ Aturan: satu konsep, satu ikon, di semua role. Ikon yang sudah dipakai untuk kon
 
 | Revisi | Dikerjakan untuk | Isi |
 |---|---|---|
+| Revisi 19 | Setelah revisi 18 | Ditegaskan: desktop memakai daftar baris, bukan kartu. Mobile mengonversi baris tersebut menjadi kartu dengan isi yang sama (PRD 10.3). Isi mobile tidak boleh dikurangi dibanding desktop. |
+| Revisi 18 | Setelah revisi 17 | Navigasi mobile hanya didesain satu kali sebagai acuan (Karyawan). Role lain memakai pola yang sama dengan isi menu sesuai sidebar masing-masing. |
+| Revisi 17 | Setelah revisi 16 | Ditambahkan aturan navigasi mobile sesuai PRD (drawer, bukan bottom navigation). Header mobile dengan hamburger wajib sticky di atas. |
 | Revisi 16 | Setelah revisi 15 | Ditambahkan aturan ukuran logo aplikasi: Login 64 px tinggi, sidebar sejajar menu, favicon 32 dan 16 px dengan latar navy. |
 | Revisi 15 | Setelah revisi 14 | Brand di sidebar wajib sejajar dengan ikon menu (padding kiri 24 px) dan lebih besar dari menu: Heading/20 bold. Nama file aset disesuaikan dengan folder terbaru (Logo App Corporate LMS, Sidebar Putih Transpara, Template Sertifikat). |
 | Revisi 14 | Setelah revisi 13 | Template desain sertifikat diganti ke versi final (Sertifikat_Desain.png). Layar konfigurasi template sertifikat (Superadmin, Sertifikasi - Konfigurasi Template) sudah tersedia. |
