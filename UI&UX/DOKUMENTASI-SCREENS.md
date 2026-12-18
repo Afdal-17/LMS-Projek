@@ -37,6 +37,12 @@ Setiap subfolder layar berisi `Desktop.png` (1440 × 900). Tabel di bawah untuk 
 | 12 | Riwayat | `riwayat` | `/history` | Riwayat |
 | 13 | Profil & Preferensi | `profil-preferensi` | `/profile` | Profil & Preferensi |
 
+**Tampilan mobile (390 × 844) untuk Karyawan**, di grup Karyawan:
+- `Navigasi Mobile - Dashboard / Mobile`: header dengan hamburger sticky, ringkasan, lima tugas wajib dan opsional sebagai kartu (judul, jenis, tenggat, chip status, aksi), status kompetensi, learning path, dan sertifikat yang segera berakhir.
+- `Navigasi Mobile - Drawer / Mobile`: drawer 280 px, latar navy, 12 menu sesuai sidebar desktop, logo di atas, footer nama pengguna.
+
+Acuan ini dipakai untuk semua role. Lihat bagian Navigasi mobile.
+
 Catatan: Login tidak punya header dan sidebar, karena layoutnya split screen. Nama folder di kolom ketiga mengikuti huruf kecil dan tanda hubung, supaya aman dipakai di kode dan URL.
 
 ## Struktur layout
@@ -115,6 +121,30 @@ Skala yang dipakai: 12, 14, 16, 20, 24. Tidak ada ukuran di luar skala ini.
 3. **Profil & Preferensi** ada di sidebar, sesuai sitemap PRD. Keluar ada di halaman profil, bukan di header.
 4. **Data sertifikat segera berakhir:** K3 Gudang (Dashboard) atau Keamanan Informasi Dasar (Sertifikat). Belum disamakan.
 5. **Riwayat asesmen** hanya di menu Riwayat, tidak ada tab di halaman Asesmen.
+
+## Kewenangan sertifikat per role (PRD 5.1 dan 5.2)
+
+- **Superadmin:** mengatur **template** (Ubah, Tambah template). Memantau sertifikat terbit dan perpanjangan dengan aksi **Lihat** saja. Tidak ada aksi Cabut atau Perpanjang.
+- **HR:** mengelola **sertifikat terbit**. Aksi **Lihat** dan **Cabut** di tab Sertifikat Terbit. Aksi **Lihat** dan **Perpanjang** di tab Perpanjangan. Tidak ada tab Template.
+- **Karyawan:** melihat dan mengunduh sertifikat miliknya.
+- **Manager:** tidak mengelola sertifikat.
+
+## Status sertifikat
+
+Mengikuti PRD 7.9 dan 7.11. Nama status harus sama di semua tabel, chip, dan filter.
+
+| Status | Istilah PRD | Warna |
+|---|---|---|
+| Aktif | (wajar, tidak disebut PRD) | hijau (success) |
+| Mendekati kedaluwarsa | "mendekati kedaluwarsa" (7.11) | kuning (warning) |
+| Kedaluwarsa | "expired" (7.9) | abu-abu (neutral) |
+| Dicabut | "revoked" (7.9) | merah (error) |
+
+Batas hari untuk "Mendekati kedaluwarsa" belum ditentukan PRD, dan ditentukan lewat pengingat renewal di konfigurasi template.
+
+## Kolom tanggal sertifikat
+
+Gunakan **Tanggal Kedaluwarsa** (PRD 7.9). Jangan memakai "Berakhir" atau "Sisa Hari". Label di template sertifikat juga memakai "Tanggal Kedaluwarsa".
 
 ## Role Manager
 
@@ -197,7 +227,7 @@ Sidebar Superadmin berisi 13 item, dengan urutan: Dashboard, Organisasi, Akun & 
 | Jalur Belajar | Semua Jalur, Wajib, Opsional, Aturan Penugasan |
 | Asesmen | Asesmen, Bank Soal, Hasil, Remedial |
 | Kompetensi | Kerangka, Standar Posisi, Matriks, Evaluasi Praktik, Gap Analysis |
-| Sertifikasi | Template, Sertifikat Terbit, Perpanjangan |
+| Sertifikasi | Template (Ubah, Tambah template), Sertifikat Terbit (Lihat), Perpanjangan (Lihat). Superadmin hanya memantau sertifikat terbit dan perpanjangan. |
 | Integrasi HRIS | Sinkronisasi, Konfigurasi API, Log, Pemetaan Field |
 | Laporan | Penyelesaian Wajib, Kepatuhan SOP, Asesmen Lulus, Kompetensi Terpenuhi |
 | Sistem | Lokalisasi, Notifikasi, Penyimpanan, Log Audit, Konfigurasi |
@@ -207,7 +237,11 @@ Frontend memakai satu komponen tab untuk semua halaman ini. Tab aktif memakai te
 
 ### Template desain sertifikat (dokumen cetak)
 
-File: `UI&UX/screens/template/Template Sertifikat.png`. Ini contoh bentuk sertifikat yang diunduh karyawan, **bukan layar aplikasi**. Dipakai sebagai referensi oleh tim yang membuat generator PDF.
+File di `UI&UX/screens/template/`:
+- **`Template Sertifikat.png`**: latar sertifikat saja, tanpa teks. Dipakai sebagai bahan dasar yang diisi data oleh sistem.
+- **`Contoh Sertifikat.png`**: contoh hasil dengan placeholder. Dipakai frontend sebagai acuan saat menambahkan logika pengisian.
+
+Keduanya bukan layar aplikasi.
 
 - **Placeholder data** (diisi sistem saat terbit, nama dalam bahasa Indonesia): `{NAMA_KARYAWAN}`, `{NAMA_PROGRAM}`, `{TANGGAL_TERBIT}`, `{TANGGAL_BERAKHIR}`, `{ID_VERIFIKASI}`, `{TANDA_TANGAN}` (dua kotak), `{STATUS_KETERANGAN}` (pojok kanan atas, kosong untuk sertifikat aktif).
 - **Label tanggal:** "Tanggal Terbit" dan "Tanggal Berakhir" (sesuai istilah di tabel Sertifikat Terbit).
@@ -242,7 +276,7 @@ Sidebar HR berisi 11 item, urutannya: Dashboard, Karyawan, Program Pembelajaran,
 | 6 | Hasil Asesmen | `/hr/assessment-results` | Ringkasan lulus dan rata-rata nilai |
 | 7 | Matriks dan Gap Kompetensi | `/hr/competency-matrix` | Tab Matriks (aktif) dan Gap Analysis |
 | 8 | Hasil Evaluasi Praktik | `/hr/practical-evaluations` | Status Dipublikasikan dan aksi Lihat |
-| 9 | Sertifikat | `/hr/certificates` | Tab Sertifikat Terbit (aktif), Template, Perpanjangan |
+| 9 | Sertifikat | `/hr/certificates` | Tab Sertifikat Terbit (Lihat, Cabut) dan Perpanjangan (Lihat, Perpanjang). Tidak ada tab Template di HR. |
 | 10 | Laporan | `/hr/reports` | Aturan warna khusus, lihat bagian Aturan khusus Laporan |
 | 11 | Profil & Preferensi | `/profile` | Data HRIS, preferensi bahasa, dan Keluar |
 
@@ -335,6 +369,8 @@ Aturan: satu konsep, satu ikon, di semua role. Ikon yang sudah dipakai untuk kon
 
 | Revisi | Dikerjakan untuk | Isi |
 |---|---|---|
+| Revisi 21 | Setelah revisi 20 | Ditambahkan daftar frame mobile Karyawan (Dashboard dan Drawer) sebagai acuan navigasi dan konten mobile. |
+| Revisi 20 | Setelah revisi 19 | Kewenangan sertifikat dipisah per role (PRD 5.1 dan 5.2): Superadmin mengatur template dan memantau, HR mengelola sertifikat (Cabut, Perpanjang). Status disamakan dengan PRD (Aktif, Mendekati kedaluwarsa, Kedaluwarsa, Dicabut). Kolom tanggal memakai Tanggal Kedaluwarsa. Template dipisah menjadi latar dan contoh. |
 | Revisi 19 | Setelah revisi 18 | Ditegaskan: desktop memakai daftar baris, bukan kartu. Mobile mengonversi baris tersebut menjadi kartu dengan isi yang sama (PRD 10.3). Isi mobile tidak boleh dikurangi dibanding desktop. |
 | Revisi 18 | Setelah revisi 17 | Navigasi mobile hanya didesain satu kali sebagai acuan (Karyawan). Role lain memakai pola yang sama dengan isi menu sesuai sidebar masing-masing. |
 | Revisi 17 | Setelah revisi 16 | Ditambahkan aturan navigasi mobile sesuai PRD (drawer, bukan bottom navigation). Header mobile dengan hamburger wajib sticky di atas. |
