@@ -3,6 +3,9 @@
 import { useMemo, useState } from "react";
 import { ManagerShell } from "@/components/manager/manager-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { Toast } from "@/components/ui/toast";
+import { EmptyState } from "@/components/ui/empty-error-state";
 
 type RecommendationArea = "storage" | "receiving" | "safety";
 type Recommendation = {
@@ -132,6 +135,19 @@ export default function RecommendationsPage() {
           ))}
         </select>
       </label>
+      <FilterTrigger
+        fields={[
+          {
+            key: "member",
+            label: copy.memberFilter,
+            onChange: setMemberFilter,
+            options: [{ value: "all", label: copy.allMembers }, ...memberNames],
+            placeholder: copy.memberFilter,
+            value: memberFilter,
+          },
+        ]}
+        onReset={() => setMemberFilter("all")}
+      />
 
       <section
         aria-label={locale === "id" ? "Daftar rekomendasi" : "Recommendations"}
@@ -165,32 +181,11 @@ export default function RecommendationsPage() {
           </article>
         ))}
         {filteredRecommendations.length === 0 && (
-          <p
-            className="bg-[#F9FAFB] px-4 py-6 text-sm text-text-secondary"
-            role="status"
-          >
-            {copy.noResults}
-          </p>
+          <EmptyState message={copy.noResults} />
         )}
       </section>
 
-      {notice && (
-        <div
-          aria-live="polite"
-          className="mt-4 flex items-center justify-between gap-4 border border-border-default bg-[#F9FAFB] px-4 py-3 text-sm text-text-secondary"
-          role="status"
-        >
-          <span>{notice}</span>
-          <button
-            aria-label={copy.closeNotice}
-            className="shrink-0 text-action-link hover:underline"
-            onClick={() => setNotice("")}
-            type="button"
-          >
-            {copy.close}
-          </button>
-        </div>
-      )}
+      {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
     </ManagerShell>
   );
 }

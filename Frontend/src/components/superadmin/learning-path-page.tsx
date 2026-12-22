@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
 import { ChevronDown } from "lucide-react";
+import { Toast } from "@/components/ui/toast";
 
 const translations = {
   id: {
@@ -259,6 +261,13 @@ export default function SuperadminLearningPathPage() {
               </div>
             </div>
 
+            <FilterTrigger
+              fields={[
+                { key: "job", label: copy.jobFilter, onChange: setJobFilter, options: jobOptions, placeholder: copy.jobFilter, value: jobFilter },
+              ]}
+              onReset={() => setJobFilter("")}
+            />
+
             <div className="overflow-x-auto border-y border-border-default">
               {/* Tabel khusus tab Wajib (kolom Tenggat, tanpa Jenis) */}              {activeTab === "mandatory" ? (
                 <table className="w-full min-w-[950px] table-fixed border-collapse text-left text-sm">
@@ -498,14 +507,7 @@ export default function SuperadminLearningPathPage() {
           </div>
         )}
 
-        {notice && (
-          <div aria-live="polite" className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy" role="status">
-            <span>{notice}</span>
-            <button type="button" onClick={() => setNotice("")} className="ml-4 font-semibold text-action-link hover:underline">
-              Tutup
-            </button>
-          </div>
-        )}
+        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

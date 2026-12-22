@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
 import { ChevronDown, Search } from "lucide-react";
+import { Toast } from "@/components/ui/toast";
 
   const translations = {
     id: {
@@ -247,6 +249,13 @@ export default function LearningManagementPage() {
                   className="h-10 w-full rounded-sm border border-border-default bg-white pl-9 pr-3 text-sm text-text-primary outline-none focus:border-brand-navy placeholder:text-gray-400"
                 />
               </div>
+
+              <FilterTrigger
+                fields={[
+                  { key: "category", label: copy.categoryFilter, onChange: setCategoryFilter, options: ["Orientasi", "Keselamatan", "Layanan", "Administrasi", "Kepatuhan"], placeholder: copy.categoryFilter, value: categoryFilter },
+                ]}
+                onReset={() => setCategoryFilter("")}
+              />
             </div>
 
             <div className="overflow-x-auto border-y border-border-default">
@@ -341,6 +350,17 @@ export default function LearningManagementPage() {
                   className="h-10 w-full rounded-sm border border-border-default bg-white pl-9 pr-3 text-sm text-text-primary outline-none focus:border-brand-navy placeholder:text-gray-400"
                 />
               </div>
+
+              <FilterTrigger
+                fields={[
+                  { key: "course", label: copy.courseFilter, onChange: setCourseFilter, options: ["Keselamatan dan Kesehatan Kerja", "Dasar Pelayanan Pelanggan", "Orientasi Karyawan Baru"], placeholder: copy.courseFilter, value: courseFilter },
+                  { key: "type", label: copy.typeFilter, onChange: setTypeFilter, options: ["Video", "Dokumen"], placeholder: copy.typeFilter, value: typeFilter },
+                ]}
+                onReset={() => {
+                  setCourseFilter("");
+                  setTypeFilter("");
+                }}
+              />
             </div>
 
             <div className="overflow-x-auto border-y border-border-default">
@@ -421,6 +441,13 @@ export default function LearningManagementPage() {
                   className="h-10 w-full rounded-sm border border-border-default bg-white pl-9 pr-3 text-sm text-text-primary outline-none focus:border-brand-navy placeholder:text-gray-400"
                 />
               </div>
+
+              <FilterTrigger
+                fields={[
+                  { key: "course", label: copy.courseFilter, onChange: setCourseFilter, options: ["Orientasi Karyawan Baru", "Keselamatan dan Kesehatan Kerja", "Dasar Pelayanan Pelanggan"], placeholder: copy.courseFilter, value: courseFilter },
+                ]}
+                onReset={() => setCourseFilter("")}
+              />
             </div>
 
             <div className="overflow-x-auto border-y border-border-default">
@@ -502,6 +529,13 @@ export default function LearningManagementPage() {
                   className="h-10 w-full rounded-sm border border-border-default bg-white pl-9 pr-3 text-sm text-text-primary outline-none focus:border-brand-navy placeholder:text-gray-400"
                 />
               </div>
+
+              <FilterTrigger
+                fields={[
+                  { key: "course", label: copy.courseFilter, onChange: setCourseFilter, options: ["Orientasi Karyawan Baru", "Keselamatan dan Kesehatan Kerja", "Dasar Pelayanan Pelanggan", "Pengelolaan Data Karyawan"], placeholder: copy.courseFilter, value: courseFilter },
+                ]}
+                onReset={() => setCourseFilter("")}
+              />
             </div>
 
             <div className="overflow-x-auto border-y border-border-default">
@@ -560,14 +594,7 @@ export default function LearningManagementPage() {
           </div>
         )}
 
-        {notice && (
-          <div aria-live="polite" className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy" role="status">
-            <span>{notice}</span>
-            <button type="button" onClick={() => setNotice("")} className="ml-4 font-semibold text-action-link hover:underline">
-              Tutup
-            </button>
-          </div>
-        )}
+        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

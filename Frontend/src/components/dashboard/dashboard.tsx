@@ -4,6 +4,7 @@ import { Check, LockKeyhole, Play } from "lucide-react";
 import { useState } from "react";
 import { EmployeeShell } from "@/components/layout/employee-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { Toast } from "@/components/ui/toast";
 
 const tasks = {
   id: [
@@ -323,23 +324,7 @@ export default function Dashboard() {
                 ))}
               </div>
 
-              {actionNotice && (
-                <div
-                  aria-live="polite"
-                  className="mt-4 flex items-center justify-between gap-4 border border-border-default bg-[#F9FAFB] px-4 py-3 text-sm text-text-secondary"
-                  role="status"
-                >
-                  <span>{actionNotice}</span>
-                  <button
-                    aria-label={copy.closeNotice}
-                    className="shrink-0 text-action-link hover:underline"
-                    onClick={() => setActionNotice("")}
-                    type="button"
-                  >
-                    {copy.close}
-                  </button>
-                </div>
-              )}
+              {actionNotice && <Toast message={actionNotice} type="warning" onClose={() => setActionNotice("")} />}
             </section>
 
             <section aria-labelledby="learning-path-heading" className="mt-7">

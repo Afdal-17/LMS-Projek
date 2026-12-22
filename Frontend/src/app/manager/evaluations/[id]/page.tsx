@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import Link from "next/link";
 import PracticalEvaluationPage from "@/components/manager/practical-evaluation-page";
+import { ErrorState } from "@/components/ui/empty-error-state";
 
 export const metadata: Metadata = {
   title: "Evaluasi Praktik | Corporate LMS",
@@ -18,7 +19,19 @@ async function EvaluationContent({
   const { id } = await params;
 
   if (!availableMemberIds.includes(id)) {
-    notFound();
+    return (
+      <div className="mx-auto max-w-xl p-8">
+        <ErrorState message={`Anggota tim dengan ID "${id}" tidak ditemukan.`} />
+        <div className="mt-4 text-center">
+          <Link
+            className="text-sm font-semibold text-action-link hover:underline"
+            href="/manager/team"
+          >
+            ← Kembali ke daftar tim
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   return <PracticalEvaluationPage memberId={id} />;

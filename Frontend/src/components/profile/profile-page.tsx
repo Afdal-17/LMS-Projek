@@ -7,6 +7,7 @@ import { ManagerShell } from "@/components/manager/manager-shell";
 import { SuperadminShell } from "@/components/superadmin/superadmin-shell";
 import { HrShell } from "@/components/hr/hr-shell";
 import { useEmployeeLocale, type EmployeeLocale } from "@/lib/employee-locale";
+import { Toast } from "@/components/ui/toast";
 
 const translations = {
   id: {
@@ -324,23 +325,7 @@ function ProfileContent({
         </p>
       </section>
 
-      {actionNotice && (
-        <div
-          aria-live="polite"
-          className="mt-4 flex max-w-[640px] items-center justify-between gap-4 border border-border-default bg-[#F9FAFB] px-4 py-3 text-sm text-text-secondary"
-          role="status"
-        >
-          <span>{actionNotice}</span>
-          <button
-            aria-label={copy.closeNotice}
-            className="shrink-0 text-action-link hover:underline"
-            onClick={() => setActionNotice("")}
-            type="button"
-          >
-            {copy.close}
-          </button>
-        </div>
-      )}
+      {actionNotice && <Toast message={actionNotice} type="warning" onClose={() => setActionNotice("")} />}
     </>
   );
 }

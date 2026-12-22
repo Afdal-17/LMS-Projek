@@ -3,12 +3,16 @@
 import { useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
 import { ChevronDown, Search } from "lucide-react";
+import { Toast } from "@/components/ui/toast";
+import { EmptyState } from "@/components/ui/empty-error-state";
 
 const translations = {
   id: {
     pageTitle: "Organisasi",
     subtitle: "Kelola karyawan, departemen, jabatan, dan struktur organisasi.",
+    departmentSubtitle: "Daftar departemen dan kepala departemen.",
     tabs: {
       employees: "Karyawan",
       departments: "Departemen",
@@ -17,6 +21,7 @@ const translations = {
     },
     departmentFilter: "Departemen",
     searchPlaceholder: "Cari nama",
+    addDepartment: "Tambah departemen",
     employeeTable: {
       name: "Nama",
       email: "Email",
@@ -31,22 +36,29 @@ const translations = {
       inactive: "Nonaktif",
     },
     departmentTable: {
-      name: "Nama Departemen",
-      code: "Kode",
-      head: "Kepala Departemen",
-      employees: "Jumlah Karyawan",
+      name: "Nama departemen",
+      head: "Kepala",
+      employees: "Jumlah karyawan",
+      status: "Status",
+      action: "Aksi",
     },
+    roleSubtitle: "Kelola daftar jabatan dan level organisasi.",
+    addRole: "Tambah jabatan",
     roleTable: {
       name: "Nama Jabatan",
       level: "Level",
       department: "Departemen",
       employees: "Jumlah Karyawan",
+      action: "Aksi",
     },
-    notice: (tab: string) => `Tab ${tab} menampilkan data sesuai desain UI/UX.`,
+    edit: "Ubah",
+    close: "Tutup",
+    notice: (action: string) => `Aksi "${action}" belum terhubung ke backend.`,
   },
   en: {
     pageTitle: "Organization",
     subtitle: "Manage employees, departments, job roles, and organizational structure.",
+    departmentSubtitle: "List of departments and their heads.",
     tabs: {
       employees: "Employees",
       departments: "Departments",
@@ -55,6 +67,7 @@ const translations = {
     },
     departmentFilter: "Department",
     searchPlaceholder: "Search name",
+    addDepartment: "Add department",
     employeeTable: {
       name: "Name",
       email: "Email",
@@ -69,18 +82,24 @@ const translations = {
       inactive: "Inactive",
     },
     departmentTable: {
-      name: "Department Name",
-      code: "Code",
-      head: "Department Head",
-      employees: "Employee Count",
+      name: "Department name",
+      head: "Head",
+      employees: "Employee count",
+      status: "Status",
+      action: "Action",
     },
+    roleSubtitle: "Manage job roles and organizational levels.",
+    addRole: "Add role",
     roleTable: {
       name: "Role Name",
       level: "Level",
       department: "Department",
       employees: "Employee Count",
+      action: "Action",
     },
-    notice: (tab: string) => `${tab} tab displays data matching the UI/UX design.`,
+    edit: "Edit",
+    close: "Close",
+    notice: (action: string) => `Action "${action}" is not connected to backend yet.`,
   },
 } as const;
 
@@ -93,11 +112,11 @@ const employeesData = [
 ];
 
 const departmentsData = [
-  { name: "Operasional", code: "OPS", head: "Siti Rahmah", employees: 32 },
-  { name: "Logistik", code: "LOG", head: "Hendra Wijaya", employees: 45 },
-  { name: "Keuangan", code: "FIN", head: "Budi Santoso", employees: 14 },
-  { name: "SDM", code: "HR", head: "Dewi Lestari", employees: 8 },
-  { name: "Penjualan", code: "SAL", head: "Dimas Nugraha", employees: 20 },
+  { name: "Operasional", head: "Rudi Hartono", employees: 48, status: "Aktif" },
+  { name: "Layanan Pelanggan", head: "Dewi Anggraini", employees: 26, status: "Aktif" },
+  { name: "Teknologi Informasi", head: "Arif Prasetyo", employees: 18, status: "Aktif" },
+  { name: "Sumber Daya Manusia", head: "Maya Putri", employees: 12, status: "Aktif" },
+  { name: "Administrasi Umum", head: "Sari Wulandari", employees: 16, status: "Aktif" },
 ];
 
 const rolesData = [
@@ -111,7 +130,7 @@ const rolesData = [
 export default function OrganizationPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const copy = translations[locale];
-  const [activeTab, setActiveTab] = useState<"employees" | "departments" | "roles" | "structure">("employees");
+  const [activeTab, setActiveTab] = useState<"employees" | "departments" | "roles" | "structure">("roles");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDept, setSelectedDept] = useState("");
   const [notice, setNotice] = useState("");
@@ -130,7 +149,13 @@ export default function OrganizationPage() {
       pageTitle={copy.pageTitle}
     >
       <div className="space-y-6">
-        <p className="text-sm leading-5 text-text-secondary">{copy.subtitle}</p>
+        <p className="text-sm leading-5 text-text-secondary">
+          {activeTab === "departments"
+            ? copy.departmentSubtitle
+            : activeTab === "roles"
+            ? copy.roleSubtitle
+            : copy.subtitle}
+        </p>
 
         {/* Tabs */}
         <div className="border-b border-border-default">
@@ -140,10 +165,7 @@ export default function OrganizationPage() {
               return (
                 <button
                   key={tab}
-                  onClick={() => {
-                    setActiveTab(tab);
-                    setNotice(copy.notice(copy.tabs[tab]));
-                  }}
+                  onClick={() => setActiveTab(tab)}
                   className={`relative pb-3 text-sm font-medium transition-colors ${
                     isActive ? "text-text-primary" : "text-text-secondary hover:text-text-primary"
                   }`}
@@ -189,6 +211,13 @@ export default function OrganizationPage() {
                   className="h-10 w-full rounded-sm border border-border-default bg-white pl-9 pr-3 text-sm text-text-primary outline-none focus:border-brand-navy placeholder:text-gray-400"
                 />
               </div>
+
+              <FilterTrigger
+                fields={[
+                  { key: "department", label: copy.departmentFilter, onChange: setSelectedDept, options: ["Operasional", "Keuangan", "SDM", "Penjualan"], placeholder: copy.departmentFilter, value: selectedDept },
+                ]}
+                onReset={() => setSelectedDept("")}
+              />
             </div>
 
             <div className="overflow-x-auto border-y border-border-default">
@@ -246,53 +275,119 @@ export default function OrganizationPage() {
 
         {/* Tab 2: Departemen */}
         {activeTab === "departments" && (
-          <div className="overflow-x-auto border-y border-border-default">
-            <table className="w-full min-w-[700px] table-fixed border-collapse text-left text-sm">
-              <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
-                <tr>
-                  <th className="p-3.5">{copy.departmentTable.name}</th>
-                  <th className="p-3.5">{copy.departmentTable.code}</th>
-                  <th className="p-3.5">{copy.departmentTable.head}</th>
-                  <th className="p-3.5">{copy.departmentTable.employees}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-default">
-                {departmentsData.map((dept) => (
-                  <tr key={dept.code} className="hover:bg-surface-selected/50">
-                    <td className="p-3.5 font-medium">{dept.name}</td>
-                    <td className="p-3.5 font-mono text-xs text-text-secondary">{dept.code}</td>
-                    <td className="p-3.5 text-text-secondary">{dept.head}</td>
-                    <td className="p-3.5 text-text-secondary">{dept.employees}</td>
+          <div className="space-y-4">
+            <div>
+              <button
+                type="button"
+                onClick={() => setNotice(copy.notice(copy.addDepartment))}
+                className="h-10 rounded-sm bg-brand-navy px-4 text-sm font-medium text-white transition-colors hover:bg-brand-sidebar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
+              >
+                {copy.addDepartment}
+              </button>
+            </div>
+
+            <div className="overflow-x-auto rounded-sm border border-border-default">
+              <table className="w-full min-w-[700px] table-fixed border-collapse text-left text-sm">
+                <colgroup>
+                  <col className="w-[30%]" />
+                  <col className="w-[27%]" />
+                  <col className="w-[17%]" />
+                  <col className="w-[15%]" />
+                  <col className="w-[11%]" />
+                </colgroup>
+                <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
+                  <tr>
+                    <th className="p-3.5">{copy.departmentTable.name}</th>
+                    <th className="p-3.5">{copy.departmentTable.head}</th>
+                    <th className="p-3.5">{copy.departmentTable.employees}</th>
+                    <th className="p-3.5">{copy.departmentTable.status}</th>
+                    <th className="p-3.5 text-right">{copy.departmentTable.action}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border-default">
+                  {departmentsData.map((dept) => (
+                    <tr key={dept.name} className="hover:bg-surface-selected/50">
+                      <td className="p-3.5 font-medium">{dept.name}</td>
+                      <td className="p-3.5 text-text-secondary">{dept.head}</td>
+                      <td className="p-3.5 text-text-secondary">{dept.employees}</td>
+                      <td className="p-3.5">
+                        <span
+                          className={`inline-flex rounded-sm px-2 py-0.5 text-xs font-medium ${
+                            dept.status === "Aktif" ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-700"
+                          }`}
+                        >
+                          {dept.status === "Aktif" ? copy.statuses.active : copy.statuses.inactive}
+                        </span>
+                      </td>
+                      <td className="p-3.5 whitespace-nowrap text-right">
+                        <button
+                          type="button"
+                          onClick={() => setNotice(copy.notice(copy.edit))}
+                          className="text-action-link hover:underline"
+                        >
+                          {copy.edit}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
         {/* Tab 3: Jabatan */}
         {activeTab === "roles" && (
-          <div className="overflow-x-auto border-y border-border-default">
-            <table className="w-full min-w-[700px] table-fixed border-collapse text-left text-sm">
-              <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
-                <tr>
-                  <th className="p-3.5">{copy.roleTable.name}</th>
-                  <th className="p-3.5">{copy.roleTable.level}</th>
-                  <th className="p-3.5">{copy.roleTable.department}</th>
-                  <th className="p-3.5">{copy.roleTable.employees}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-default">
-                {rolesData.map((role) => (
-                  <tr key={role.name} className="hover:bg-surface-selected/50">
-                    <td className="p-3.5 font-medium">{role.name}</td>
-                    <td className="p-3.5 text-text-secondary">{role.level}</td>
-                    <td className="p-3.5 text-text-secondary">{role.department}</td>
-                    <td className="p-3.5 text-text-secondary">{role.employees}</td>
+          <div className="space-y-4">
+            <div>
+              <button
+                type="button"
+                onClick={() => setNotice(copy.notice(copy.addRole))}
+                className="h-10 rounded-sm bg-brand-navy px-4 text-sm font-medium text-white transition-colors hover:bg-brand-sidebar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
+              >
+                {copy.addRole}
+              </button>
+            </div>
+
+            <div className="overflow-x-auto rounded-sm border border-border-default">
+              <table className="w-full min-w-[700px] table-fixed border-collapse text-left text-sm">
+                <colgroup>
+                  <col className="w-[30%]" />
+                  <col className="w-[25%]" />
+                  <col className="w-[20%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[11%]" />
+                </colgroup>
+                <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
+                  <tr>
+                    <th className="p-3.5">{copy.roleTable.name}</th>
+                    <th className="p-3.5">{copy.roleTable.level}</th>
+                    <th className="p-3.5">{copy.roleTable.department}</th>
+                    <th className="p-3.5">{copy.roleTable.employees}</th>
+                    <th className="p-3.5 text-right">{copy.roleTable.action}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border-default">
+                  {rolesData.map((role) => (
+                    <tr key={role.name} className="hover:bg-surface-selected/50">
+                      <td className="p-3.5 font-medium">{role.name}</td>
+                      <td className="p-3.5 text-text-secondary">{role.level}</td>
+                      <td className="p-3.5 text-text-secondary">{role.department}</td>
+                      <td className="p-3.5 text-text-secondary">{role.employees}</td>
+                      <td className="p-3.5 whitespace-nowrap text-right">
+                        <button
+                          type="button"
+                          onClick={() => setNotice(copy.notice(copy.edit))}
+                          className="text-action-link hover:underline"
+                        >
+                          {copy.edit}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
@@ -308,7 +403,7 @@ export default function OrganizationPage() {
               <div className="h-6 w-px bg-border-default" />
               <div className="grid grid-cols-5 gap-3">
                 {departmentsData.map((d) => (
-                  <div key={d.code} className="rounded-sm border border-border-default bg-[#F9FAFB] p-3 text-xs font-medium">
+                  <div key={d.name} className="rounded-sm border border-border-default bg-[#F9FAFB] p-3 text-xs font-medium">
                     {d.name}
                   </div>
                 ))}
@@ -317,14 +412,7 @@ export default function OrganizationPage() {
           </div>
         )}
 
-        {notice && (
-          <div aria-live="polite" className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy" role="status">
-            <span>{notice}</span>
-            <button type="button" onClick={() => setNotice("")} className="ml-4 font-semibold text-action-link hover:underline">
-              Tutup
-            </button>
-          </div>
-        )}
+        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { HrShell } from "./hr-shell";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { EmptyState } from "@/components/ui/empty-error-state";
 import { useEmployeeLocale } from "@/lib/employee-locale";
 
 const translations = {
@@ -157,9 +159,23 @@ export default function HrAssessmentResultsPage() {
               className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary"
             />
           </div>
+
+          <FilterTrigger
+            fields={[
+              { key: "assessment", label: copy.assessmentFilter, onChange: setAssessmentFilter, options: assessmentOptions, placeholder: copy.assessmentFilter, value: assessmentFilter },
+              { key: "period", label: copy.periodFilter, onChange: setPeriodFilter, options: periodOptions, placeholder: copy.periodFilter, value: periodFilter },
+            ]}
+            onReset={() => {
+              setAssessmentFilter("");
+              setPeriodFilter("");
+            }}
+          />
         </div>
 
         {/* Tabel hasil asesmen */}
+        {filteredRows.length === 0 ? (
+          <EmptyState />
+        ) : (
         <div className="overflow-x-auto border-y border-border-default">
           <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
             <colgroup>
@@ -200,6 +216,7 @@ export default function HrAssessmentResultsPage() {
             </tbody>
           </table>
         </div>
+        )}
       </div>
     </HrShell>
   );

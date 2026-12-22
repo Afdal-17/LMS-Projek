@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { ModalForm } from "@/components/ui/modal-form";
+import { Toast } from "@/components/ui/toast";
 import { ChevronDown, Search, Check } from "lucide-react";
 
 const translations = {
@@ -68,6 +72,18 @@ const translations = {
     },
     footerNote: "Akun dibuat otomatis dari HRIS.",
     notice: (action: string, name: string) => `Aksi "${action}" untuk "${name}" belum terhubung ke backend.`,
+    addRoleTitle: "Tambah Peran Baru",
+    roleNameLabel: "Nama Peran",
+    roleNamePlaceholder: "Masukkan nama peran",
+    roleDescLabel: "Deskripsi",
+    roleDescPlaceholder: "Masukkan deskripsi",
+    addRoleSuccess: "Peran baru berhasil ditambahkan.",
+    statusChanged: (name: string, reason?: string) =>
+      `Berhasil mengubah status akun ${name}${reason ? ` (Alasan: ${reason})` : ""}.`,
+    confirmDeactivateTitle: "Konfirmasi penonaktifan",
+    confirmActivateTitle: "Konfirmasi pengaktifan",
+    confirmDeactivateMessage: (name: string) => `Apakah Anda yakin ingin menonaktifkan akun ${name}?`,
+    confirmActivateMessage: (name: string) => `Apakah Anda yakin ingin mengaktifkan kembali akun ${name}?`,
   },
   en: {
     pageTitle: "Accounts & Access",
@@ -131,6 +147,18 @@ const translations = {
     },
     footerNote: "Accounts are created automatically from HRIS.",
     notice: (action: string, name: string) => `Action "${action}" for "${name}" is not connected to backend yet.`,
+    addRoleTitle: "Add New Role",
+    roleNameLabel: "Role name",
+    roleNamePlaceholder: "Enter role name",
+    roleDescLabel: "Description",
+    roleDescPlaceholder: "Enter description",
+    addRoleSuccess: "New role added successfully.",
+    statusChanged: (name: string, reason?: string) =>
+      `Account status for ${name} updated successfully${reason ? ` (Reason: ${reason})` : ""}.`,
+    confirmDeactivateTitle: "Deactivation confirmation",
+    confirmActivateTitle: "Activation confirmation",
+    confirmDeactivateMessage: (name: string) => `Are you sure you want to deactivate the account ${name}?`,
+    confirmActivateMessage: (name: string) => `Are you sure you want to reactivate the account ${name}?`,
   },
 } as const;
 
@@ -176,9 +204,22 @@ export default function AccountsAccessPage() {
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [accounts, setAccounts] = useState(accountsData);
+  const [deactivatingAccount, setDeactivatingAccount] = useState<{ name: string; status: string } | null>(null);
+  const [addRoleModalOpen, setAddRoleModalOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState<"success" | "warning">("warning");
 
-  const filteredAccounts = accountsData.filter((acc) => {
+  const warn = (message: string) => {
+    setNoticeType("warning");
+    setNotice(message);
+  };
+  const succeed = (message: string) => {
+    setNoticeType("success");
+    setNotice(message);
+  };
+
+  const filteredAccounts = accounts.filter((acc) => {
     const matchesSearch = acc.name.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesRole = roleFilter ? acc.role === roleFilter : true;
     const matchesStatus = statusFilter ? acc.status === statusFilter : true;
@@ -272,6 +313,17 @@ export default function AccountsAccessPage() {
                   className="h-10 w-full rounded-sm border border-border-default bg-white pl-9 pr-3 text-sm text-text-primary outline-none focus:border-brand-navy placeholder:text-gray-400"
                 />
               </div>
+
+              <FilterTrigger
+                fields={[
+                  { key: "role", label: copy.roleFilter, onChange: setRoleFilter, options: ["Karyawan", "Manajer"], placeholder: copy.roleFilter, value: roleFilter },
+                  { key: "status", label: copy.statusFilter, onChange: setStatusFilter, options: ["Aktif", "Nonaktif"], placeholder: copy.statusFilter, value: statusFilter },
+                ]}
+                onReset={() => {
+                  setRoleFilter("");
+                  setStatusFilter("");
+                }}
+              />
             </div>
 
             <div className="overflow-x-auto border-y border-border-default">
@@ -318,7 +370,7 @@ export default function AccountsAccessPage() {
                         <td className="p-3.5 space-x-3">
                           <button
                             type="button"
-                            onClick={() => setNotice(copy.notice(copy.actions.view, acc.name))}
+                            onClick={() => warn(copy.notice(copy.actions.view, acc.name))}
                             className="text-action-link hover:underline"
                           >
                             {copy.actions.view}
@@ -326,12 +378,10 @@ export default function AccountsAccessPage() {
                           <button
                             type="button"
                             onClick={() =>
-                              setNotice(
-                                copy.notice(
-                                  isAktif ? copy.actions.deactivate : copy.actions.activate,
-                                  acc.name
-                                )
-                              )
+                              setDeactivatingAccount({
+                                name: acc.name,
+                                status: acc.status,
+                              })
                             }
                             className="text-action-link hover:underline"
                           >
@@ -355,7 +405,7 @@ export default function AccountsAccessPage() {
             <div>
               <button
                 type="button"
-                onClick={() => setNotice(copy.notice(copy.addRole, ""))}
+                onClick={() => setAddRoleModalOpen(true)}
                 className="rounded-sm bg-brand-navy px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors"
               >
                 {copy.addRole}
@@ -394,7 +444,7 @@ export default function AccountsAccessPage() {
                       <td className="p-3.5">
                         <button
                           type="button"
-                          onClick={() => setNotice(copy.notice(copy.editRole, role.name))}
+                          onClick={() => warn(copy.notice(copy.editRole, role.name))}
                           className="text-action-link hover:underline"
                         >
                           {copy.editRole}
@@ -426,6 +476,13 @@ export default function AccountsAccessPage() {
               </select>
               <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
             </div>
+
+            <FilterTrigger
+              fields={[
+                { key: "module", label: copy.moduleFilter, onChange: setSelectedModule, options: ["Kursus", "SOP", "Asesmen", "Sertifikat"], placeholder: copy.moduleFilter, value: selectedModule },
+              ]}
+              onReset={() => setSelectedModule("")}
+            />
 
             <div className="overflow-x-auto border-y border-border-default">
               <table className="w-full min-w-[800px] table-fixed border-collapse text-left text-sm">
@@ -510,6 +567,17 @@ export default function AccountsAccessPage() {
                 </select>
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
+
+              <FilterTrigger
+                fields={[
+                  { key: "scopeRole", label: copy.scopeFilter, onChange: setScopeRole, options: ["Superadmin", "HR", "Manager", "Karyawan", "Auditor"], placeholder: copy.scopeFilter, value: scopeRole },
+                  { key: "scopeType", label: copy.scopeTypeFilter, onChange: setScopeType, options: ["Global", "Departemen", "Tim sendiri", "Pribadi"], placeholder: copy.scopeTypeFilter, value: scopeType },
+                ]}
+                onReset={() => {
+                  setScopeRole("");
+                  setScopeType("");
+                }}
+              />
             </div>
 
             <div className="overflow-x-auto border-y border-border-default">
@@ -553,7 +621,7 @@ export default function AccountsAccessPage() {
                         <td className="p-3.5">
                           <button
                             type="button"
-                            onClick={() => setNotice(copy.notice(copy.editRole, s.role))}
+                            onClick={() => warn(copy.notice(copy.editRole, s.role))}
                             className="text-action-link hover:underline"
                           >
                             {copy.editRole}
@@ -567,14 +635,49 @@ export default function AccountsAccessPage() {
           </div>
         )}
 
-        {notice && (
-          <div aria-live="polite" className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy" role="status">
-            <span>{notice}</span>
-            <button type="button" onClick={() => setNotice("")} className="ml-4 font-semibold text-action-link hover:underline">
-              Tutup
-            </button>
-          </div>
+        {deactivatingAccount && (
+          <ConfirmModal
+            danger={deactivatingAccount.status === "Aktif"}
+            title={deactivatingAccount.status === "Aktif" ? copy.confirmDeactivateTitle : copy.confirmActivateTitle}
+            message={
+              deactivatingAccount.status === "Aktif"
+                ? copy.confirmDeactivateMessage(deactivatingAccount.name)
+                : copy.confirmActivateMessage(deactivatingAccount.name)
+            }
+            onConfirm={(reason) => {
+              setAccounts(
+                accounts.map((acc) =>
+                  acc.name === deactivatingAccount.name
+                    ? { ...acc, status: acc.status === "Aktif" ? "Nonaktif" : "Aktif" }
+                    : acc
+                )
+              );
+              succeed(copy.statusChanged(deactivatingAccount.name, reason));
+              setDeactivatingAccount(null);
+            }}
+            onClose={() => setDeactivatingAccount(null)}
+          />
         )}
+
+        {addRoleModalOpen && (
+          <ModalForm
+            title={copy.addRoleTitle}
+            isOpen={addRoleModalOpen}
+            onClose={() => setAddRoleModalOpen(false)}
+            onSubmit={() => succeed(copy.addRoleSuccess)}
+          >
+            <div>
+              <label className="block text-xs font-semibold text-text-secondary mb-1">{copy.roleNameLabel}</label>
+              <input type="text" placeholder={copy.roleNamePlaceholder} className="h-10 w-full rounded-sm border border-border-default px-3 text-sm outline-none focus:border-brand-navy" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-text-secondary mb-1">{copy.roleDescLabel}</label>
+              <input type="text" placeholder={copy.roleDescPlaceholder} className="h-10 w-full rounded-sm border border-border-default px-3 text-sm outline-none focus:border-brand-navy" />
+            </div>
+          </ModalForm>
+        )}
+
+        {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

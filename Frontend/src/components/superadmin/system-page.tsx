@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { Toast } from "@/components/ui/toast";
+import { EmptyState } from "@/components/ui/empty-error-state";
 
 type TabId = "localization" | "notification" | "storage" | "configuration";
 
@@ -264,6 +267,16 @@ export default function SuperadminSystemPage() {
               </select>
             </div>
 
+            <FilterTrigger
+              fields={[
+                { key: "channel", label: copy.channelLabel, onChange: setChannelFilter, options: channelOptions, placeholder: copy.allChannels, value: channelFilter },
+              ]}
+              onReset={() => setChannelFilter("")}
+            />
+
+            {filteredNotificationRows.length === 0 ? (
+              <EmptyState />
+            ) : (
             <div className="overflow-x-auto border-y border-border-default">
               <table className="w-full min-w-[850px] table-fixed border-collapse text-left text-sm">
                 <colgroup>
@@ -311,6 +324,7 @@ export default function SuperadminSystemPage() {
                 </tbody>
               </table>
             </div>
+            )}
           </div>
         ) : activeTab === "storage" ? (
           <div>
@@ -374,14 +388,7 @@ export default function SuperadminSystemPage() {
           </div>
         )}
 
-        {notice && (
-          <div aria-live="polite" className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy" role="status">
-            <span>{notice}</span>
-            <button type="button" onClick={() => setNotice("")} className="ml-4 font-semibold text-action-link hover:underline">
-              {copy.close}
-            </button>
-          </div>
-        )}
+        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

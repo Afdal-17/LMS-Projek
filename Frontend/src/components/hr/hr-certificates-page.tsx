@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { HrShell } from "./hr-shell";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { Toast } from "@/components/ui/toast";
+import { EmptyState } from "@/components/ui/empty-error-state";
 import { useEmployeeLocale } from "@/lib/employee-locale";
 
 const translations = {
@@ -51,6 +55,8 @@ const translations = {
     pendingStatus: "Menunggu persetujuan",
     view: "Lihat",
     renew: "Perpanjang",
+    revoke: "Cabut",
+    revokeSuccess: (name: string) => `Sertifikat "${name}" berhasil dicabut.`,
     edit: "Ubah",
     addTemplate: "Tambah template",
     approve: "Setujui",
@@ -103,6 +109,8 @@ const translations = {
     pendingStatus: "Pending approval",
     view: "View",
     renew: "Renew",
+    revoke: "Revoke",
+    revokeSuccess: (name: string) => `Certificate "${name}" revoked successfully.`,
     edit: "Edit",
     addTemplate: "Add template",
     approve: "Approve",
@@ -153,6 +161,7 @@ export default function HrCertificatesPage() {
   const [search, setSearch] = useState("");
   const [renewalStatus, setRenewalStatus] = useState("");
   const [notice, setNotice] = useState("");
+  const [revokingCert, setRevokingCert] = useState<string | null>(null);
 
   const showNotice = (action: string, name = "") => setNotice(copy.notice(action, name));
 
@@ -237,9 +246,30 @@ export default function HrCertificatesPage() {
                 type="text"
                 value={search}
               />
+
+              <FilterTrigger
+                fields={[
+                  {
+                    key: "status",
+                    label: copy.statusFilter,
+                    onChange: setIssuedStatus,
+                    options: [
+                      { label: copy.statuses.active, value: "active" },
+                      { label: copy.statuses.expiringSoon, value: "expiringSoon" },
+                      { label: copy.statuses.expired, value: "expired" },
+                    ],
+                    placeholder: copy.statusFilter,
+                    value: issuedStatus,
+                  },
+                ]}
+                onReset={() => setIssuedStatus("")}
+              />
             </div>
 
             {/* Tabel sertifikat terbit */}
+            {filteredIssued.length === 0 ? (
+              <EmptyState />
+            ) : (
             <div className="overflow-x-auto border-y border-border-default">
               <table className="w-full min-w-[1000px] table-fixed border-collapse text-left text-sm">
                 <colgroup>
@@ -285,10 +315,10 @@ export default function HrCertificatesPage() {
                         <span className="mx-1.5 text-text-secondary">·</span>
                         <button
                           className="text-[#2563EB] hover:opacity-80"
-                          onClick={() => showNotice(copy.renew, row.certificate)}
+                          onClick={() => setRevokingCert(row.certificate)}
                           type="button"
                         >
-                          {copy.renew}
+                          {copy.revoke}
                         </button>
                       </td>
                     </tr>
@@ -296,6 +326,7 @@ export default function HrCertificatesPage() {
                 </tbody>
               </table>
             </div>
+            )}
           </>
         )}
 
@@ -380,9 +411,26 @@ export default function HrCertificatesPage() {
                   className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary"
                 />
               </div>
+
+              <FilterTrigger
+                fields={[
+                  {
+                    key: "status",
+                    label: copy.statusFilter,
+                    onChange: setRenewalStatus,
+                    options: [{ label: copy.pendingStatus, value: "pending" }],
+                    placeholder: copy.statusFilter,
+                    value: renewalStatus,
+                  },
+                ]}
+                onReset={() => setRenewalStatus("")}
+              />
             </div>
 
             {/* Tabel perpanjangan */}
+            {filteredRenewals.length === 0 ? (
+              <EmptyState />
+            ) : (
             <div className="overflow-x-auto border-y border-border-default">
               <table className="w-full min-w-[950px] table-fixed border-collapse text-left text-sm">
                 <colgroup>
@@ -429,25 +477,29 @@ export default function HrCertificatesPage() {
                 </tbody>
               </table>
             </div>
+            )}
           </>
         )}
 
-        {notice && (
-          <div
-            aria-live="polite"
-            className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy"
-            role="status"
-          >
-            <span>{notice}</span>
-            <button
-              className="ml-4 font-semibold text-action-link hover:underline"
-              onClick={() => setNotice("")}
-              type="button"
-            >
-              {copy.close}
-            </button>
-          </div>
+        {revokingCert && (
+          <ConfirmModal
+            danger
+            title={locale === "id" ? "Konfirmasi pencabutan" : "Revocation confirmation"}
+            message={
+              locale === "id"
+                ? `Cabut sertifikat "${revokingCert}"? Tindakan ini tidak dapat dibatalkan.`
+                : `Revoke certificate "${revokingCert}"? This action cannot be undone.`
+            }
+            actionLabel={copy.revoke}
+            onConfirm={() => {
+              setNotice(copy.revokeSuccess(revokingCert));
+              setRevokingCert(null);
+            }}
+            onClose={() => setRevokingCert(null)}
+          />
         )}
+
+        {notice && <Toast message={notice} onClose={() => setNotice("")} />}
       </div>
     </HrShell>
   );

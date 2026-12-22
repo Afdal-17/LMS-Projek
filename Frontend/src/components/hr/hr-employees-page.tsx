@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { HrShell } from "./hr-shell";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { DrawerDetail } from "@/components/ui/drawer-detail";
+import { EmptyState } from "@/components/ui/empty-error-state";
+import { Toast } from "@/components/ui/toast";
 import { useEmployeeLocale } from "@/lib/employee-locale";
 
 const translations = {
@@ -114,6 +118,7 @@ export default function HrEmployeesPage() {
   const [departmentFilter, setDepartmentFilter] = useState("");
   const [jobFilter, setJobFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [selectedEmployee, setSelectedEmployee] = useState<{ name: string; email: string; department: string; job: string; manager: string; status: string } | null>(null);
   const [notice, setNotice] = useState("");
 
   const rows = employees.filter(
@@ -183,9 +188,23 @@ export default function HrEmployeesPage() {
             type="text"
             value={search}
           />
+
+          <FilterTrigger
+            fields={[
+              { key: "department", label: copy.departmentFilter, onChange: setDepartmentFilter, options: departmentOptions, placeholder: copy.departmentFilter, value: departmentFilter },
+              { key: "job", label: copy.jobFilter, onChange: setJobFilter, options: jobOptions, placeholder: copy.jobFilter, value: jobFilter },
+            ]}
+            onReset={() => {
+              setDepartmentFilter("");
+              setJobFilter("");
+            }}
+          />
         </div>
 
         {/* Tabel karyawan */}
+        {rows.length === 0 ? (
+          <EmptyState />
+        ) : (
         <div className="overflow-x-auto border-y border-border-default">
           <table className="w-full min-w-[1000px] table-fixed border-collapse text-left text-sm">
             <colgroup>
@@ -229,7 +248,7 @@ export default function HrEmployeesPage() {
                   <td className="p-3.5">
                     <button
                       className="text-[#2563EB] hover:opacity-80"
-                      onClick={() => setNotice(copy.notice(employee.name))}
+                      onClick={() => setSelectedEmployee(employee)}
                       type="button"
                     >
                       {copy.view}
@@ -240,23 +259,26 @@ export default function HrEmployeesPage() {
             </tbody>
           </table>
         </div>
-
-        {notice && (
-          <div
-            aria-live="polite"
-            className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy"
-            role="status"
-          >
-            <span>{notice}</span>
-            <button
-              className="ml-4 font-semibold text-action-link hover:underline"
-              onClick={() => setNotice("")}
-              type="button"
-            >
-              {copy.close}
-            </button>
-          </div>
         )}
+
+        {selectedEmployee && (
+          <DrawerDetail
+            title={locale === "id" ? "Detail karyawan" : "Employee detail"}
+            isOpen={!!selectedEmployee}
+            onClose={() => setSelectedEmployee(null)}
+            fields={[
+              { label: copy.table.name, value: selectedEmployee.name },
+              { label: copy.table.email, value: selectedEmployee.email },
+              { label: copy.table.department, value: selectedEmployee.department },
+              { label: copy.table.job, value: selectedEmployee.job },
+              { label: copy.table.manager, value: selectedEmployee.manager },
+              { label: copy.table.status, value: copy.statuses[selectedEmployee.status as keyof typeof copy.statuses] },
+            ]}
+            onAction={() => setNotice(copy.notice(selectedEmployee.name))}
+          />
+        )}
+
+        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
       </div>
     </HrShell>
   );

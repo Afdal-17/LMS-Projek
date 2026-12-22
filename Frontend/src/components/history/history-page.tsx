@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { EmployeeShell } from "@/components/layout/employee-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { EmptyState } from "@/components/ui/empty-error-state";
 
 type ActivityType = "assessment" | "course" | "sop";
 type ActivityResult = "passed" | "completed" | "confirmed" | "incomplete";
@@ -289,12 +291,7 @@ export default function HistoryPage() {
           </table>
         </div>
       ) : (
-        <p
-          className="mt-9 bg-[#F9FAFB] px-4 py-6 text-sm text-text-secondary"
-          role="status"
-        >
-          {copy.empty}
-        </p>
+        <EmptyState message={copy.empty} />
       )}
     </EmployeeShell>
   );

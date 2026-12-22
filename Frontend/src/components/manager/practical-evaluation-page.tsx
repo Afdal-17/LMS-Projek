@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { ManagerShell } from "@/components/manager/manager-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { Toast } from "@/components/ui/toast";
 
 type CriterionId =
   | "initialCheck"
@@ -266,23 +267,7 @@ export default function PracticalEvaluationPage({
         </section>
       </div>
 
-      {notice && (
-        <div
-          aria-live="polite"
-          className="fixed bottom-[76px] left-4 right-4 z-30 flex items-center justify-between gap-4 border border-border-default bg-white px-4 py-3 text-sm text-text-secondary lg:bottom-[92px] lg:left-[264px] lg:right-8"
-          role="status"
-        >
-          <span>{notice}</span>
-          <button
-            aria-label={copy.closeNotice}
-            className="shrink-0 text-action-link hover:underline"
-            onClick={() => setNotice("")}
-            type="button"
-          >
-            {copy.close}
-          </button>
-        </div>
-      )}
+      {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
 
       <footer className="fixed bottom-0 left-0 right-0 z-20 flex items-center justify-end gap-2 border-t border-border-default bg-white px-4 py-4 lg:left-[232px] lg:gap-3 lg:px-8">
         <button

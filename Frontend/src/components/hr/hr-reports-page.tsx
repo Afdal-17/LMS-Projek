@@ -4,6 +4,10 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { HrShell } from "./hr-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { ExportPanel } from "@/components/ui/export-panel";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { Toast } from "@/components/ui/toast";
+import { EmptyState } from "@/components/ui/empty-error-state";
 
 const translations = {
   id: {
@@ -84,6 +88,7 @@ export default function HrReportsPage() {
   const [typeFilter, setTypeFilter] = useState("");
   const [periodFilter, setPeriodFilter] = useState("");
   const [notice, setNotice] = useState("");
+  const [exportOpen, setExportOpen] = useState(false);
 
   const filteredRows = rows.filter(
     (row) =>
@@ -150,13 +155,53 @@ export default function HrReportsPage() {
             />
           </div>
 
-          <button
-            className="h-10 rounded-sm bg-brand-navy px-5 text-sm font-semibold text-white hover:opacity-90"
-            onClick={() => setNotice(copy.downloadNotice)}
-            type="button"
-          >
-            {copy.download}
-          </button>
+          <FilterTrigger
+            fields={[
+              {
+                key: "type",
+                label: copy.typeFilter,
+                onChange: setTypeFilter,
+                options: typeOptions.map((type) => ({ label: copy.types[type as keyof typeof copy.types], value: type })),
+                placeholder: copy.typeFilter,
+                value: typeFilter,
+              },
+              { key: "period", label: copy.periodFilter, onChange: setPeriodFilter, options: periodOptions, placeholder: copy.periodFilter, value: periodFilter },
+            ]}
+            onReset={() => {
+              setTypeFilter("");
+              setPeriodFilter("");
+            }}
+          />
+
+          <div className="relative">
+            <button
+              className="h-10 rounded-sm bg-brand-navy px-5 text-sm font-semibold text-white hover:opacity-90"
+              onClick={() => setExportOpen((open) => !open)}
+              type="button"
+            >
+              {copy.download}
+            </button>
+            {exportOpen && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="fixed inset-0 z-20"
+                  onClick={() => setExportOpen(false)}
+                />
+                <div className="absolute left-0 top-full z-30 mt-2">
+                  <ExportPanel
+                    onDownload={() => {
+                      setExportOpen(false);
+                      setNotice(copy.downloadNotice);
+                    }}
+                    onCancel={() => setExportOpen(false)}
+                    periodOptions={periodOptions}
+                    periodPlaceholder={copy.periodFilter}
+                  />
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
         {/* Strip ringkasan angka (netral, sesuai aturan khusus Laporan) */}
@@ -172,6 +217,9 @@ export default function HrReportsPage() {
         </div>
 
         {/* Tabel laporan */}
+        {filteredRows.length === 0 ? (
+          <EmptyState />
+        ) : (
         <div className="overflow-x-auto border-y border-border-default">
           <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
             <colgroup>
@@ -213,23 +261,9 @@ export default function HrReportsPage() {
             </tbody>
           </table>
         </div>
-
-        {notice && (
-          <div
-            aria-live="polite"
-            className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy"
-            role="status"
-          >
-            <span>{notice}</span>
-            <button
-              className="ml-4 font-semibold text-action-link hover:underline"
-              onClick={() => setNotice("")}
-              type="button"
-            >
-              {copy.close}
-            </button>
-          </div>
         )}
+
+        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
       </div>
     </HrShell>
   );

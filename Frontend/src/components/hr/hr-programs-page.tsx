@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { HrShell } from "./hr-shell";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { ModalForm } from "@/components/ui/modal-form";
+import { Toast } from "@/components/ui/toast";
+import { EmptyState } from "@/components/ui/empty-error-state";
 import { useEmployeeLocale } from "@/lib/employee-locale";
 
 const translations = {
@@ -37,6 +41,9 @@ const translations = {
       draft: "Draf",
     },
     edit: "Ubah",
+    editProgramTitle: "Ubah Program Pembelajaran",
+    addProgram: "+ Tambah Program",
+    programModalTitle: "Tambah Program Pembelajaran Baru",
     notice: (name: string) => `Program "${name}" belum terhubung ke backend.`,
     close: "Tutup",
   },
@@ -71,6 +78,9 @@ const translations = {
       draft: "Draft",
     },
     edit: "Edit",
+    editProgramTitle: "Edit Learning Program",
+    addProgram: "+ Add Program",
+    programModalTitle: "Add New Training Program",
     notice: (name: string) => `Program "${name}" is not connected to backend yet.`,
     close: "Close",
   },
@@ -126,6 +136,8 @@ export default function HrProgramsPage() {
   const [tab, setTab] = useState<Tab>("all");
   const [search, setSearch] = useState("");
   const [jobFilter, setJobFilter] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingProgram, setEditingProgram] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
 
   const rows = programsByTab[tab].filter(
@@ -211,9 +223,51 @@ export default function HrProgramsPage() {
               className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary"
             />
           </div>
+
+          <FilterTrigger
+            fields={[
+              { key: "job", label: copy.jobFilter, onChange: setJobFilter, options: jobOptions, placeholder: copy.jobFilter, value: jobFilter },
+            ]}
+            onReset={() => setJobFilter("")}
+          />
+
+          <div className="ml-auto flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="h-10 rounded-sm bg-brand-navy px-5 text-sm font-semibold text-white hover:bg-brand-sidebar transition-colors"
+            >
+              {copy.addProgram}
+            </button>
+          </div>
         </div>
 
+        {(modalOpen || editingProgram) && (
+          <ModalForm
+            title={editingProgram ? copy.editProgramTitle : copy.programModalTitle}
+            isOpen={modalOpen || !!editingProgram}
+            onClose={() => {
+              setModalOpen(false);
+              setEditingProgram(null);
+            }}
+            onSubmit={() =>
+              setNotice(
+                editingProgram
+                  ? locale === "id"
+                    ? `Program "${editingProgram}" berhasil diperbarui.`
+                    : `Program "${editingProgram}" updated successfully.`
+                  : locale === "id"
+                  ? "Program baru berhasil disimpan."
+                  : "New program saved successfully.",
+              )
+            }
+          />
+        )}
+
         {/* Tabel program */}
+        {rows.length === 0 ? (
+          <EmptyState />
+        ) : (
         <div className="overflow-x-auto border-y border-border-default">
           <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
             <colgroup>
@@ -258,7 +312,7 @@ export default function HrProgramsPage() {
                   <td className="p-3.5">
                     <button
                       className="text-[#2563EB] hover:opacity-80"
-                      onClick={() => setNotice(copy.notice(program.name))}
+                      onClick={() => setEditingProgram(program.name)}
                       type="button"
                     >
                       {copy.edit}
@@ -269,23 +323,9 @@ export default function HrProgramsPage() {
             </tbody>
           </table>
         </div>
-
-        {notice && (
-          <div
-            aria-live="polite"
-            className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy"
-            role="status"
-          >
-            <span>{notice}</span>
-            <button
-              className="ml-4 font-semibold text-action-link hover:underline"
-              onClick={() => setNotice("")}
-              type="button"
-            >
-              {copy.close}
-            </button>
-          </div>
         )}
+
+        {notice && <Toast message={notice} onClose={() => setNotice("")} />}
       </div>
     </HrShell>
   );

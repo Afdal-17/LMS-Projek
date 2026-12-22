@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { ManagerShell } from "@/components/manager/manager-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { EmptyState } from "@/components/ui/empty-error-state";
 
 const courses = [
   { id: "safety", idName: "Keselamatan Kerja", enName: "Workplace Safety" },
@@ -229,8 +231,46 @@ export default function LearningMonitoringPage() {
             <option value="overdue">{copy.statuses.overdue}</option>
           </select>
         </label>
+        <FilterTrigger
+          fields={[
+            {
+              key: "course",
+              label: copy.requiredCourses,
+              onChange: (value) => setCourseFilter(value as CourseFilter),
+              options: [
+                { value: "all", label: copy.allCourses },
+                ...courses.map((course) => ({
+                  value: course.id,
+                  label: getCourseName(course),
+                })),
+              ],
+              placeholder: copy.requiredCourses,
+              value: courseFilter,
+            },
+            {
+              key: "status",
+              label: copy.status,
+              onChange: (value) => setStatusFilter(value as StatusFilter),
+              options: [
+                { value: "all", label: copy.allStatuses },
+                { value: "inProgress", label: copy.statuses.inProgress },
+                { value: "completed", label: copy.statuses.completed },
+                { value: "overdue", label: copy.statuses.overdue },
+              ],
+              placeholder: copy.status,
+              value: statusFilter,
+            },
+          ]}
+          onReset={() => {
+            setCourseFilter("all");
+            setStatusFilter("all");
+          }}
+        />
       </div>
 
+      {filteredMembers.length === 0 ? (
+        <EmptyState />
+      ) : (
       <div className="mt-6 overflow-x-auto">
         <table className="w-full min-w-[860px] table-fixed border-collapse text-left">
           <colgroup>
@@ -294,21 +334,10 @@ export default function LearningMonitoringPage() {
                 </tr>
               );
             })}
-            {filteredMembers.length === 0 && (
-              <tr>
-                <td
-                  className="px-3 py-6 text-sm text-text-secondary"
-                  colSpan={6}
-                >
-                  {locale === "id"
-                    ? "Tidak ada anggota tim yang sesuai dengan filter."
-                    : "No team members match these filters."}
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
       </div>
+      )}
 
     </ManagerShell>
   );

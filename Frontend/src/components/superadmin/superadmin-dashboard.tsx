@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { Toast } from "@/components/ui/toast";
 
 const translations = {
   id: {
@@ -131,14 +132,7 @@ export default function SuperadminDashboard() {
           </div>
         </section>
 
-        {notice && (
-          <div aria-live="polite" className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy" role="status">
-            <span>{notice}</span>
-            <button type="button" onClick={() => setNotice("")} className="ml-4 font-semibold text-action-link hover:underline">
-              Tutup
-            </button>
-          </div>
-        )}
+        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

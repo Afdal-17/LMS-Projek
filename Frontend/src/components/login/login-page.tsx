@@ -91,7 +91,7 @@ export default function LoginPage() {
         <header className="intro-rise relative z-10 flex items-center">
           <img
             alt={copy.brand}
-            className="h-11 w-auto"
+            className="h-16 w-auto"
             height={200}
             src="/Sidebar.svg"
             width={600}

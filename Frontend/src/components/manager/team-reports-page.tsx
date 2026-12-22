@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { ManagerShell } from "@/components/manager/manager-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { ExportPanel } from "@/components/ui/export-panel";
 
 type ReportPeriod = "dec-2026" | "nov-2026";
 type ReportStatus = "complete" | "incomplete" | "passed" | "failed";
@@ -192,6 +194,7 @@ function StatusChip({
 export default function TeamReportsPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const [period, setPeriod] = useState<ReportPeriod>("dec-2026");
+  const [exportOpen, setExportOpen] = useState(false);
   const copy = translations[locale];
   const rows = reports[period];
 
@@ -293,13 +296,53 @@ export default function TeamReportsPage() {
             ))}
           </select>
         </label>
-        <button
-          className="h-10 rounded-sm border border-border-default px-3 text-sm text-text-primary hover:bg-[#F9FAFB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
-          onClick={exportReport}
-          type="button"
-        >
-          {copy.export}
-        </button>
+        <FilterTrigger
+          fields={[
+            {
+              key: "period",
+              label: copy.period,
+              onChange: (value) => setPeriod(value as ReportPeriod),
+              options: (["dec-2026", "nov-2026"] as const).map(
+                (periodOption) => ({
+                  label: copy.periods[periodOption],
+                  value: periodOption,
+                }),
+              ),
+              placeholder: copy.period,
+              value: period,
+            },
+          ]}
+          onReset={() => setPeriod("dec-2026")}
+        />
+        <div className="relative">
+          <button
+            className="h-10 rounded-sm bg-brand-navy px-5 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
+            onClick={() => setExportOpen((open) => !open)}
+            type="button"
+          >
+            {copy.export}
+          </button>
+          {exportOpen && (
+            <>
+              <div
+                aria-hidden="true"
+                className="fixed inset-0 z-20"
+                onClick={() => setExportOpen(false)}
+              />
+              <div className="absolute left-0 top-full z-30 mt-2">
+                <ExportPanel
+                  onDownload={() => {
+                    setExportOpen(false);
+                    exportReport();
+                  }}
+                  onCancel={() => setExportOpen(false)}
+                  periodOptions={Object.values(copy.periods)}
+                  periodPlaceholder={copy.period}
+                />
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       <section

@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { HrShell } from "./hr-shell";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { Toast } from "@/components/ui/toast";
+import { EmptyState } from "@/components/ui/empty-error-state";
 
 const translations = {
   id: {
@@ -123,9 +126,23 @@ export default function HrPracticalEvaluationsPage() {
               className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary"
             />
           </div>
+
+          <FilterTrigger
+            fields={[
+              { key: "employee", label: copy.employeeFilter, onChange: setEmployeeFilter, options: employeeOptions, placeholder: copy.employeeFilter, value: employeeFilter },
+              { key: "assessor", label: copy.assessorFilter, onChange: setAssessorFilter, options: assessorOptions, placeholder: copy.assessorFilter, value: assessorFilter },
+            ]}
+            onReset={() => {
+              setEmployeeFilter("");
+              setAssessorFilter("");
+            }}
+          />
         </div>
 
         {/* Tabel hasil evaluasi praktik */}
+        {filteredRows.length === 0 ? (
+          <EmptyState />
+        ) : (
         <div className="overflow-x-auto border-y border-border-default">
           <table className="w-full min-w-[950px] table-fixed border-collapse text-left text-sm">
             <colgroup>
@@ -175,23 +192,9 @@ export default function HrPracticalEvaluationsPage() {
             </tbody>
           </table>
         </div>
-
-        {notice && (
-          <div
-            aria-live="polite"
-            className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy"
-            role="status"
-          >
-            <span>{notice}</span>
-            <button
-              className="ml-4 font-semibold text-action-link hover:underline"
-              onClick={() => setNotice("")}
-              type="button"
-            >
-              {copy.close}
-            </button>
-          </div>
         )}
+
+        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
       </div>
     </HrShell>
   );

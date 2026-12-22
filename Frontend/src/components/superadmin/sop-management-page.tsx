@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { UploadModal } from "@/components/ui/upload-modal";
+import { Toast } from "@/components/ui/toast";
+import { EmptyState } from "@/components/ui/empty-error-state";
 import { ChevronDown } from "lucide-react";
 
 const translations = {
@@ -80,6 +84,8 @@ const translations = {
       action: "Aksi",
     },
     notice: (action: string) => `Aksi "${action}" belum terhubung ke backend.`,
+    uploadDoc: "Unggah dokumen SOP",
+    uploadSuccess: (name: string) => `Dokumen "${name}" berhasil diunggah.`,
   },
   en: {
     pageTitle: "SOP Management",
@@ -155,6 +161,8 @@ const translations = {
       action: "Action",
     },
     notice: (action: string) => `Action "${action}" is not connected to backend yet.`,
+    uploadDoc: "Upload SOP document",
+    uploadSuccess: (name: string) => `Document "${name}" uploaded successfully.`,
   },
 } as const;
 
@@ -207,7 +215,18 @@ export default function SopManagementPage() {
   const [jobFilter, setJobFilter] = useState("");
   const [sopFilter, setSopFilter] = useState("");
   const [confirmStatus, setConfirmStatus] = useState("");
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState<"success" | "warning">("warning");
+
+  const warn = (message: string) => {
+    setNoticeType("warning");
+    setNotice(message);
+  };
+  const succeed = (message: string) => {
+    setNoticeType("success");
+    setNotice(message);
+  };
 
   const filteredSops = sopData.filter(
     (sop) =>
@@ -303,8 +322,37 @@ export default function SopManagementPage() {
                 </select>
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
+
+              <FilterTrigger
+                fields={[
+                  { key: "category", label: copy.categoryFilter, onChange: setCategoryFilter, options: ["Operasional", "SDM", "K3", "Keuangan", "IT"], placeholder: copy.categoryFilter, value: categoryFilter },
+                  { key: "status", label: copy.statusFilter, onChange: setStatusFilter, options: ["Aktif", "Ditinjau", "Draf"], placeholder: copy.statusFilter, value: statusFilter },
+                ]}
+                onReset={() => {
+                  setCategoryFilter("");
+                  setStatusFilter("");
+                }}
+              />
+
+              <button
+                type="button"
+                onClick={() => setUploadOpen(true)}
+                className="h-10 rounded-sm bg-brand-navy px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-sidebar sm:ml-auto"
+              >
+                {copy.uploadDoc}
+              </button>
             </div>
 
+            {uploadOpen && (
+              <UploadModal
+                onUpload={(file) => succeed(copy.uploadSuccess(file?.name ?? "dokumen"))}
+                onClose={() => setUploadOpen(false)}
+              />
+            )}
+
+            {filteredSops.length === 0 ? (
+              <EmptyState />
+            ) : (
             <div className="overflow-x-auto border-y border-border-default">
               <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
                 <colgroup>
@@ -351,7 +399,7 @@ export default function SopManagementPage() {
                         <td className="p-3.5">
                           <button
                             type="button"
-                            onClick={() => setNotice(copy.notice(copy.edit))}
+                            onClick={() => warn(copy.notice(copy.edit))}
                             className="text-action-link hover:underline"
                           >
                             {copy.edit}
@@ -363,6 +411,7 @@ export default function SopManagementPage() {
                 </tbody>
               </table>
             </div>
+            )}
           </div>
         )}
 
@@ -372,7 +421,7 @@ export default function SopManagementPage() {
             <div>
               <button
                 type="button"
-                onClick={() => setNotice(copy.notice(copy.addCategory))}
+                onClick={() => warn(copy.notice(copy.addCategory))}
                 className="rounded-sm bg-brand-navy px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors"
               >
                 {copy.addCategory}
@@ -411,7 +460,7 @@ export default function SopManagementPage() {
                       <td className="p-3.5">
                         <button
                           type="button"
-                          onClick={() => setNotice(copy.notice(copy.view))}
+                          onClick={() => warn(copy.notice(copy.view))}
                           className="text-action-link hover:underline"
                         >
                           {copy.view}
@@ -442,6 +491,13 @@ export default function SopManagementPage() {
               </select>
               <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
             </div>
+
+            <FilterTrigger
+              fields={[
+                { key: "job", label: copy.jobFilter, onChange: setJobFilter, options: ["Staf Gudang", "Supervisor", "Manajer"], placeholder: copy.jobFilter, value: jobFilter },
+              ]}
+              onReset={() => setJobFilter("")}
+            />
 
             <div className="overflow-x-auto border-y border-border-default">
               <table className="w-full min-w-[950px] table-fixed border-collapse text-left text-sm">
@@ -484,7 +540,7 @@ export default function SopManagementPage() {
                         <td className="p-3.5">
                           <button
                             type="button"
-                            onClick={() => setNotice(copy.notice(copy.view))}
+                            onClick={() => warn(copy.notice(copy.view))}
                             className="text-action-link hover:underline"
                           >
                             {copy.view}
@@ -505,7 +561,7 @@ export default function SopManagementPage() {
             <div>
               <button
                 type="button"
-                onClick={() => setNotice(copy.notice(copy.addFlow))}
+                onClick={() => warn(copy.notice(copy.addFlow))}
                 className="rounded-sm bg-brand-navy px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors"
               >
                 {copy.addFlow}
@@ -553,7 +609,7 @@ export default function SopManagementPage() {
                         <td className="p-3.5">
                           <button
                             type="button"
-                            onClick={() => setNotice(copy.notice(copy.edit))}
+                            onClick={() => warn(copy.notice(copy.edit))}
                             className="text-action-link hover:underline"
                           >
                             {copy.edit}
@@ -600,15 +656,29 @@ export default function SopManagementPage() {
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
 
+              <FilterTrigger
+                fields={[
+                  { key: "sop", label: copy.sopFilter, onChange: setSopFilter, options: ["SOP-OPS-001", "SOP-SDM-002"], placeholder: copy.sopFilter, value: sopFilter },
+                  { key: "status", label: copy.statusFilterLabel, onChange: setConfirmStatus, options: ["Belum dikonfirmasi", "Lewat tenggat"], placeholder: copy.statusFilterLabel, value: confirmStatus },
+                ]}
+                onReset={() => {
+                  setSopFilter("");
+                  setConfirmStatus("");
+                }}
+              />
+
               <button
                 type="button"
-                onClick={() => setNotice(copy.notice(copy.download))}
+                onClick={() => warn(copy.notice(copy.download))}
                 className="h-10 rounded-sm bg-brand-navy px-6 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors sm:ml-auto"
               >
                 {copy.download}
               </button>
             </div>
 
+            {filteredConfirmations.length === 0 ? (
+              <EmptyState />
+            ) : (
             <div className="overflow-x-auto border-y border-border-default">
               <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
                 <colgroup>
@@ -640,7 +710,7 @@ export default function SopManagementPage() {
                       <td className="p-3.5">
                         <button
                           type="button"
-                          onClick={() => setNotice(copy.notice(copy.remind))}
+                          onClick={() => warn(copy.notice(copy.remind))}
                           className="text-action-link hover:underline"
                         >
                           {copy.remind}
@@ -651,17 +721,11 @@ export default function SopManagementPage() {
                 </tbody>
               </table>
             </div>
+            )}
           </div>
         )}
 
-        {notice && (
-          <div aria-live="polite" className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy" role="status">
-            <span>{notice}</span>
-            <button type="button" onClick={() => setNotice("")} className="ml-4 font-semibold text-action-link hover:underline">
-              Tutup
-            </button>
-          </div>
-        )}
+        {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

@@ -3,6 +3,9 @@
 import { useMemo, useState } from "react";
 import { ManagerShell } from "@/components/manager/manager-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { Toast } from "@/components/ui/toast";
+import { EmptyState } from "@/components/ui/empty-error-state";
 
 type SopStatus = "confirmed" | "pending" | "overdue";
 type SopCode = "SOP-HSE-014" | "SOP-OPS-003" | "SOP-QA-007";
@@ -188,6 +191,40 @@ export default function SopCompliancePage() {
             <option value="overdue">{copy.statuses.overdue}</option>
           </select>
         </label>
+        <FilterTrigger
+          fields={[
+            {
+              key: "sop",
+              label: copy.allSops,
+              onChange: (value) => setSopFilter(value as SopFilter),
+              options: [
+                { value: "all", label: copy.allSops },
+                "SOP-HSE-014",
+                "SOP-OPS-003",
+                "SOP-QA-007",
+              ],
+              placeholder: copy.allSops,
+              value: sopFilter,
+            },
+            {
+              key: "status",
+              label: copy.statusFilter,
+              onChange: (value) => setStatusFilter(value as StatusFilter),
+              options: [
+                { value: "all", label: copy.statusFilter },
+                { value: "confirmed", label: copy.statuses.confirmed },
+                { value: "pending", label: copy.statuses.pending },
+                { value: "overdue", label: copy.statuses.overdue },
+              ],
+              placeholder: copy.statusFilter,
+              value: statusFilter,
+            },
+          ]}
+          onReset={() => {
+            setSopFilter("all");
+            setStatusFilter("all");
+          }}
+        />
       </div>
 
       {filteredRecords.length > 0 ? (
@@ -244,31 +281,10 @@ export default function SopCompliancePage() {
           </table>
         </div>
       ) : (
-        <p
-          className="mt-6 bg-[#F9FAFB] px-4 py-6 text-sm text-text-secondary"
-          role="status"
-        >
-          {copy.noResults}
-        </p>
+        <EmptyState message={copy.noResults} />
       )}
 
-      {notice && (
-        <div
-          aria-live="polite"
-          className="mt-4 flex items-center justify-between gap-4 border border-border-default bg-[#F9FAFB] px-4 py-3 text-sm text-text-secondary"
-          role="status"
-        >
-          <span>{notice}</span>
-          <button
-            aria-label={copy.closeNotice}
-            className="shrink-0 text-action-link hover:underline"
-            onClick={() => setNotice("")}
-            type="button"
-          >
-            {copy.close}
-          </button>
-        </div>
-      )}
+      {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
     </ManagerShell>
   );
 }

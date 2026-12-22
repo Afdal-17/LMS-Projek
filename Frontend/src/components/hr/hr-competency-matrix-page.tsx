@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { HrShell } from "./hr-shell";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { Toast } from "@/components/ui/toast";
+import { EmptyState } from "@/components/ui/empty-error-state";
 
 const translations = {
   id: {
@@ -193,7 +196,7 @@ export default function HrCompetencyMatrixPage() {
         {tab === "matrix" ? (
           <>
             {/* Filter Jabatan + legenda status (kiri–kanan) */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="relative w-full sm:w-56">
                 <select
                   aria-label={copy.jobFilter}
@@ -214,7 +217,14 @@ export default function HrCompetencyMatrixPage() {
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <FilterTrigger
+                fields={[
+                  { key: "job", label: copy.jobFilter, onChange: setJobFilter, options: jobOptions, placeholder: copy.jobFilter, value: jobFilter },
+                ]}
+                onReset={() => setJobFilter("")}
+              />
+
+              <div className="sm:ml-auto flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                 <span className="flex items-center gap-2">
                   <span className="inline-flex rounded-sm bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
                     3/3
@@ -237,6 +247,9 @@ export default function HrCompetencyMatrixPage() {
             </div>
 
             {/* Tabel matriks kompetensi */}
+            {filteredMatrix.length === 0 ? (
+              <EmptyState />
+            ) : (
             <div className="overflow-x-auto border-y border-border-default">
               <table className="w-full min-w-[800px] table-fixed border-collapse text-left text-sm">
                 <colgroup>
@@ -276,6 +289,7 @@ export default function HrCompetencyMatrixPage() {
                 </tbody>
               </table>
             </div>
+            )}
           </>
         ) : (
           <>
@@ -320,9 +334,23 @@ export default function HrCompetencyMatrixPage() {
                   className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary"
                 />
               </div>
+
+              <FilterTrigger
+                fields={[
+                  { key: "job", label: copy.jobFilter, onChange: setJobFilter, options: jobOptions, placeholder: copy.jobFilter, value: jobFilter },
+                  { key: "competency", label: copy.competencyFilter, onChange: setCompetencyFilter, options: competencyOptions, placeholder: copy.competencyFilter, value: competencyFilter },
+                ]}
+                onReset={() => {
+                  setJobFilter("");
+                  setCompetencyFilter("");
+                }}
+              />
             </div>
 
             {/* Tabel gap analysis */}
+            {filteredGap.length === 0 ? (
+              <EmptyState />
+            ) : (
             <div className="overflow-x-auto border-y border-border-default">
               <table className="w-full min-w-[1050px] table-fixed border-collapse text-left text-sm">
                 <colgroup>
@@ -383,25 +411,11 @@ export default function HrCompetencyMatrixPage() {
                 </tbody>
               </table>
             </div>
+            )}
           </>
         )}
 
-        {notice && (
-          <div
-            aria-live="polite"
-            className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy"
-            role="status"
-          >
-            <span>{notice}</span>
-            <button
-              className="ml-4 font-semibold text-action-link hover:underline"
-              onClick={() => setNotice("")}
-              type="button"
-            >
-              {copy.close}
-            </button>
-          </div>
-        )}
+        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
       </div>
     </HrShell>
   );

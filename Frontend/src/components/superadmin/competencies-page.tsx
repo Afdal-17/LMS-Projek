@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
 import { ChevronDown } from "lucide-react";
+import { Toast } from "@/components/ui/toast";
 
 const translations = {
   id: {
@@ -397,6 +399,13 @@ export default function SuperadminCompetenciesPage() {
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
 
+              <FilterTrigger
+                fields={[
+                  { key: "job", label: copy.jobFilter, onChange: setJobFilter, options: jobOptions, placeholder: copy.jobFilter, value: jobFilter },
+                ]}
+                onReset={() => setJobFilter("")}
+              />
+
               <button
                 type="button"
                 onClick={() => setNotice(copy.notice(copy.addStandard))}
@@ -464,7 +473,7 @@ export default function SuperadminCompetenciesPage() {
         {/* Tab 3: Matriks */}
         {activeTab === "matrix" && (
           <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="relative w-full sm:w-64">
                 <select
                   aria-label={copy.jobFilter}
@@ -482,7 +491,14 @@ export default function SuperadminCompetenciesPage() {
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
 
-              <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
+              <FilterTrigger
+                fields={[
+                  { key: "job", label: copy.jobFilter, onChange: setMatrixJobFilter, options: matrixJobOptions, placeholder: copy.jobFilter, value: matrixJobFilter },
+                ]}
+                onReset={() => setMatrixJobFilter("")}
+              />
+
+              <div className="flex flex-wrap items-center gap-4 text-xs font-medium sm:ml-auto">
                 <span className="text-text-primary">{copy.legendLabel}:</span>
                 <span className="text-emerald-600">3/3 {copy.legend.meets}</span>
                 <span className="text-amber-600">2/3 {copy.legend.notMeets}</span>
@@ -566,6 +582,17 @@ export default function SuperadminCompetenciesPage() {
                 </select>
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
+
+              <FilterTrigger
+                fields={[
+                  { key: "employee", label: copy.employeeFilter, onChange: setPracticeEmployeeFilter, options: practiceEmployeeOptions, placeholder: copy.employeeFilter, value: practiceEmployeeFilter },
+                  { key: "assessor", label: copy.assessorFilter, onChange: setPracticeAssessorFilter, options: practiceAssessorOptions, placeholder: copy.assessorFilter, value: practiceAssessorFilter },
+                ]}
+                onReset={() => {
+                  setPracticeEmployeeFilter("");
+                  setPracticeAssessorFilter("");
+                }}
+              />
             </div>
 
             <div className="overflow-x-auto border-y border-border-default">
@@ -665,6 +692,17 @@ export default function SuperadminCompetenciesPage() {
                 </select>
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
+
+              <FilterTrigger
+                fields={[
+                  { key: "job", label: copy.jobFilter, onChange: setGapJobFilter, options: gapJobOptions, placeholder: copy.jobFilter, value: gapJobFilter },
+                  { key: "competency", label: copy.competencyFilter, onChange: setGapCompetencyFilter, options: gapCompetencyOptions, placeholder: copy.competencyFilter, value: gapCompetencyFilter },
+                ]}
+                onReset={() => {
+                  setGapJobFilter("");
+                  setGapCompetencyFilter("");
+                }}
+              />
             </div>
 
             <div className="overflow-x-auto border-y border-border-default">
@@ -715,14 +753,7 @@ export default function SuperadminCompetenciesPage() {
           </div>
         )}
 
-        {notice && (
-          <div aria-live="polite" className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy" role="status">
-            <span>{notice}</span>
-            <button type="button" onClick={() => setNotice("")} className="ml-4 font-semibold text-action-link hover:underline">
-              Tutup
-            </button>
-          </div>
-        )}
+        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

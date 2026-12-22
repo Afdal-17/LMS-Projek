@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
 import { ChevronDown, Eye, EyeOff } from "lucide-react";
+import { Toast } from "@/components/ui/toast";
 
 const translations = {
   id: {
@@ -517,6 +519,17 @@ export default function SuperadminHrisIntegrationPage() {
                 </select>
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
+
+              <FilterTrigger
+                fields={[
+                  { key: "type", label: copy.logFilters.allTypes, onChange: setLogTypeFilter, options: logMethodOptions, placeholder: copy.logFilters.allTypes, value: logTypeFilter },
+                  { key: "status", label: copy.logFilters.allStatuses, onChange: setLogStatusFilter, options: logStatusOptions, placeholder: copy.logFilters.allStatuses, value: logStatusFilter },
+                ]}
+                onReset={() => {
+                  setLogTypeFilter("");
+                  setLogStatusFilter("");
+                }}
+              />
             </div>
 
             <div className="overflow-x-auto border-y border-border-default">
@@ -637,14 +650,7 @@ export default function SuperadminHrisIntegrationPage() {
           </div>
         )}
 
-        {notice && (
-          <div aria-live="polite" className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy" role="status">
-            <span>{notice}</span>
-            <button type="button" onClick={() => setNotice("")} className="ml-4 font-semibold text-action-link hover:underline">
-              Tutup
-            </button>
-          </div>
-        )}
+        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
 import { ChevronDown } from "lucide-react";
+import { Toast } from "@/components/ui/toast";
 
 const translations = {
   id: {
@@ -284,6 +286,17 @@ export default function SuperadminAssessmentsPage() {
             </select>
             <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
           </div>
+
+          <FilterTrigger
+            fields={[
+              { key: "type", label: copy.typeFilter, onChange: setTypeFilter, options: ["Kuis", "Ujian", "Tes kompetensi"], placeholder: copy.typeFilter, value: typeFilter },
+              { key: "status", label: copy.statusFilter, onChange: setStatusFilter, options: ["Terbit", "Draf"], placeholder: copy.statusFilter, value: statusFilter },
+            ]}
+            onReset={() => {
+              setTypeFilter("");
+              setStatusFilter("");
+            }}
+          />
         </div>
         )}
 
@@ -340,6 +353,17 @@ export default function SuperadminAssessmentsPage() {
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
             </div>
+
+            <FilterTrigger
+              fields={[
+                { key: "assessment", label: copy.assessmentLabel, onChange: setAssessmentFilter, options: assessmentOptions, placeholder: copy.allAssessments, value: assessmentFilter },
+                { key: "period", label: copy.periodLabel, onChange: setPeriodFilter, options: resultPeriods, placeholder: copy.allPeriods, value: periodFilter },
+              ]}
+              onReset={() => {
+                setAssessmentFilter("");
+                setPeriodFilter("");
+              }}
+            />
           </div>
         )}
 
@@ -582,14 +606,7 @@ export default function SuperadminAssessmentsPage() {
           </div>
         )}
 
-        {notice && (
-          <div aria-live="polite" className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy" role="status">
-            <span>{notice}</span>
-            <button type="button" onClick={() => setNotice("")} className="ml-4 font-semibold text-action-link hover:underline">
-              Tutup
-            </button>
-          </div>
-        )}
+        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

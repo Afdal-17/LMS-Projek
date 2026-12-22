@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
+import { MobileNav } from "@/components/ui/mobile-nav";
 import type { EmployeeLocale } from "@/lib/employee-locale";
 
 export type EmployeePage =
@@ -138,10 +139,35 @@ export function EmployeeShell({
     navigation: isIndonesian ? "Navigasi utama" : "Main navigation",
     jobTitle: isIndonesian ? "Staf Gudang" : "Warehouse Staff",
   };
+  const mobileItems = navigation.map(({ id, href, idLabel, enLabel, icon }) => ({
+    active: id === activePage,
+    href,
+    icon,
+    id,
+    label: isIndonesian ? idLabel : enLabel,
+  }));
+  const headerActions = (
+    <div className="flex items-center gap-3 sm:gap-5">
+      <LanguageSwitcher
+        ariaLabel={copy.language}
+        className="gap-2"
+        locale={locale}
+        onLocaleChange={onLocaleChange}
+      />
+      <span
+        aria-label="Profil Rina Wulandari"
+        className="flex size-8 items-center justify-center rounded-full bg-[#F3F4F6] text-xs font-medium text-text-primary"
+        role="img"
+        title="Profil Rina Wulandari"
+      >
+        RW
+      </span>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-white lg:flex" lang={locale}>
-      <aside className="relative bg-brand-navy text-white lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[232px] lg:flex-col">
+      <aside className="hidden relative bg-brand-navy text-white lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[232px] lg:flex-col">
         {/* Foto latar sidebar (desain baru): overlay navy, foto tampil menyeluruh */}
         <span
           aria-hidden="true"
@@ -215,24 +241,21 @@ export function EmployeeShell({
         }`}
       >
         <div className="min-w-0">
-          <header className="flex h-[88px] items-center justify-between gap-4 border-b border-border-default px-5 sm:px-8">
+          <MobileNav
+            actions={headerActions}
+            footer={
+              <>
+                <p>Rina Wulandari</p>
+                <p className="mt-1 text-xs text-[#D6E4F6]">{copy.jobTitle}</p>
+              </>
+            }
+            items={mobileItems}
+            title={pageTitle}
+          />
+
+          <header className="hidden h-[88px] items-center justify-between gap-4 border-b border-border-default px-5 sm:px-8 lg:flex">
             <h1 className="text-2xl font-semibold leading-8">{pageTitle}</h1>
-            <div className="flex items-center gap-3 sm:gap-5">
-              <LanguageSwitcher
-                ariaLabel={copy.language}
-                className="gap-2"
-                locale={locale}
-                onLocaleChange={onLocaleChange}
-              />
-              <span
-                aria-label="Profil Rina Wulandari"
-                className="flex size-8 items-center justify-center rounded-full bg-[#F3F4F6] text-xs font-medium text-text-primary"
-                role="img"
-                title="Profil Rina Wulandari"
-              >
-                RW
-              </span>
-            </div>
+            {headerActions}
           </header>
 
           <main className="min-w-0 px-5 py-6 sm:px-8">{children}</main>

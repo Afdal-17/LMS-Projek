@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { ManagerShell } from "@/components/manager/manager-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { EmptyState } from "@/components/ui/empty-error-state";
 
 type AssessmentId = "safety" | "goodsHandling" | "goodsReceiving";
 type AssessmentFilter = "all" | AssessmentId;
@@ -245,6 +247,45 @@ export default function AssessmentResultsPage() {
             ))}
           </select>
         </label>
+        <FilterTrigger
+          fields={[
+            {
+              key: "assessment",
+              label: copy.assessment,
+              onChange: (value) =>
+                setAssessmentFilter(value as AssessmentFilter),
+              options: [
+                { value: "all", label: copy.allAssessments },
+                { value: "safety", label: assessmentNames[locale].safety },
+                {
+                  value: "goodsHandling",
+                  label: assessmentNames[locale].goodsHandling,
+                },
+                {
+                  value: "goodsReceiving",
+                  label: assessmentNames[locale].goodsReceiving,
+                },
+              ],
+              placeholder: copy.assessment,
+              value: assessmentFilter,
+            },
+            {
+              key: "period",
+              label: copy.period,
+              onChange: (value) => setPeriodFilter(value as PeriodFilter),
+              options: (["all", "7", "30", "90"] as const).map((period) => ({
+                label: copy.periods[period],
+                value: period,
+              })),
+              placeholder: copy.period,
+              value: periodFilter,
+            },
+          ]}
+          onReset={() => {
+            setAssessmentFilter("all");
+            setPeriodFilter("all");
+          }}
+        />
       </div>
 
       <div
@@ -310,12 +351,7 @@ export default function AssessmentResultsPage() {
           </table>
         </div>
       ) : (
-        <p
-          className="mt-6 bg-[#F9FAFB] px-4 py-6 text-sm text-text-secondary"
-          role="status"
-        >
-          {copy.noResults}
-        </p>
+        <EmptyState message={copy.noResults} />
       )}
     </ManagerShell>
   );

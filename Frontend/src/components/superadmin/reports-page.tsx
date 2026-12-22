@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
 import { ChevronDown } from "lucide-react";
+import { ExportPanel } from "@/components/ui/export-panel";
+import { Toast } from "@/components/ui/toast";
 
 const translations = {
   id: {
@@ -171,6 +174,49 @@ const competencyReportRows = [
 
 const competencyJobOptions = [...new Set(competencyReportRows.map((row) => row.job))];
 
+type DownloadButtonProps = {
+  label: string;
+  periodPlaceholder: string;
+  periodOptions: string[];
+  onDownload: () => void;
+};
+
+function DownloadButton({ label, periodPlaceholder, periodOptions, onDownload }: DownloadButtonProps) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className="rounded-sm bg-brand-navy px-6 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors"
+      >
+        {label}
+      </button>
+      {open && (
+        <>
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-20"
+            onClick={() => setOpen(false)}
+          />
+          <div className="absolute left-0 top-full z-30 mt-2">
+            <ExportPanel
+              onDownload={() => {
+                setOpen(false);
+                onDownload();
+              }}
+              onCancel={() => setOpen(false)}
+              periodOptions={periodOptions}
+              periodPlaceholder={periodPlaceholder}
+            />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function SuperadminReportsPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const copy = translations[locale];
@@ -238,13 +284,19 @@ export default function SuperadminReportsPage() {
               </select>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setNotice(copy.notice(copy.download))}
-              className="rounded-sm bg-brand-navy px-6 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors"
-            >
-              {copy.download}
-            </button>
+            <FilterTrigger
+              fields={[
+                { key: "period", label: copy.periodFilter, onChange: setSopPeriod, options: Object.entries(copy.sopPeriods).map(([value, label]) => ({ value, label })), placeholder: copy.periodFilter, value: sopPeriod },
+              ]}
+              onReset={() => setSopPeriod("agustus-2026")}
+            />
+
+            <DownloadButton
+              label={copy.download}
+              onDownload={() => setNotice(copy.notice(copy.download))}
+              periodOptions={Object.values(copy.sopPeriods)}
+              periodPlaceholder={copy.periodFilter}
+            />
           </div>
         ) : activeTab === "assessmentPass" ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -291,13 +343,23 @@ export default function SuperadminReportsPage() {
               </select>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setNotice(copy.notice(copy.download))}
-              className="rounded-sm bg-brand-navy px-6 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors"
-            >
-              {copy.download}
-            </button>
+            <FilterTrigger
+              fields={[
+                { key: "assessment", label: copy.assessmentLabel, onChange: setAssessmentFilter, options: assessmentOptions, placeholder: copy.allAssessments, value: assessmentFilter },
+                { key: "period", label: copy.periodFilter, onChange: setAssessmentPeriod, options: Object.entries(copy.sopPeriods).map(([value, label]) => ({ value, label })), placeholder: copy.periodFilter, value: assessmentPeriod },
+              ]}
+              onReset={() => {
+                setAssessmentFilter("");
+                setAssessmentPeriod("agustus-2026");
+              }}
+            />
+
+            <DownloadButton
+              label={copy.download}
+              onDownload={() => setNotice(copy.notice(copy.download))}
+              periodOptions={Object.values(copy.sopPeriods)}
+              periodPlaceholder={copy.periodFilter}
+            />
           </div>
         ) : activeTab === "competencyFulfilled" ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -344,13 +406,23 @@ export default function SuperadminReportsPage() {
               </select>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setNotice(copy.notice(copy.download))}
-              className="rounded-sm bg-brand-navy px-6 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors"
-            >
-              {copy.download}
-            </button>
+            <FilterTrigger
+              fields={[
+                { key: "job", label: copy.jobLabel, onChange: setCompetencyJob, options: competencyJobOptions, placeholder: copy.allJobs, value: competencyJob },
+                { key: "period", label: copy.periodFilter, onChange: setCompetencyPeriod, options: Object.entries(copy.sopPeriods).map(([value, label]) => ({ value, label })), placeholder: copy.periodFilter, value: competencyPeriod },
+              ]}
+              onReset={() => {
+                setCompetencyJob("");
+                setCompetencyPeriod("agustus-2026");
+              }}
+            />
+
+            <DownloadButton
+              label={copy.download}
+              onDownload={() => setNotice(copy.notice(copy.download))}
+              periodOptions={Object.values(copy.sopPeriods)}
+              periodPlaceholder={copy.periodFilter}
+            />
           </div>
         ) : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -388,13 +460,23 @@ export default function SuperadminReportsPage() {
             <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
           </div>
 
-          <button
-            type="button"
-            onClick={() => setNotice(copy.notice(copy.download))}
-            className="rounded-sm bg-brand-navy px-6 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors"
-          >
-            {copy.download}
-          </button>
+          <FilterTrigger
+            fields={[
+              { key: "type", label: copy.typeFilter, onChange: setTypeFilter, options: typeOptions, placeholder: copy.typeFilter, value: typeFilter },
+              { key: "period", label: copy.periodFilter, onChange: setPeriodFilter, options: periodOptions, placeholder: copy.periodFilter, value: periodFilter },
+            ]}
+            onReset={() => {
+              setTypeFilter("");
+              setPeriodFilter("");
+            }}
+          />
+
+          <DownloadButton
+            label={copy.download}
+            onDownload={() => setNotice(copy.notice(copy.download))}
+            periodOptions={periodOptions}
+            periodPlaceholder={copy.periodFilter}
+          />
         </div>
         )}
 
@@ -619,14 +701,7 @@ export default function SuperadminReportsPage() {
           </div>
         )}
 
-        {notice && (
-          <div aria-live="polite" className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy" role="status">
-            <span>{notice}</span>
-            <button type="button" onClick={() => setNotice("")} className="ml-4 font-semibold text-action-link hover:underline">
-              Tutup
-            </button>
-          </div>
-        )}
+        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

@@ -85,24 +85,28 @@ export function LearningMascot() {
           strokeLinejoin="round"
           strokeWidth="4"
         />
-        <circle
-          cx="130"
-          cy="130"
-          r="20"
-          fill="#fff"
-          stroke="#142B4A"
-          strokeWidth="4"
-        />
-        <circle
-          cx="190"
-          cy="130"
-          r="20"
-          fill="#fff"
-          stroke="#142B4A"
-          strokeWidth="4"
-        />
-        <circle cx="135" cy="132" r="7" fill="#142B4A" />
-        <circle cx="185" cy="132" r="7" fill="#142B4A" />
+        <g className={styles.eye}>
+          <circle
+            cx="130"
+            cy="130"
+            r="20"
+            fill="#fff"
+            stroke="#142B4A"
+            strokeWidth="4"
+          />
+          <circle cx="135" cy="132" r="7" fill="#142B4A" />
+        </g>
+        <g className={styles.eye}>
+          <circle
+            cx="190"
+            cy="130"
+            r="20"
+            fill="#fff"
+            stroke="#142B4A"
+            strokeWidth="4"
+          />
+          <circle cx="185" cy="132" r="7" fill="#142B4A" />
+        </g>
         <path
           d="m151 151 9 10 9-10-9-5-9 5Z"
           fill="#E8B95E"

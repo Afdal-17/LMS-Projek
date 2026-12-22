@@ -23,3 +23,21 @@
   animation-delay: 80ms;
   transform-origin: 0% 50%;
 }
+
+@keyframes blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+
+.eye {
+  animation: blink 4.5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}

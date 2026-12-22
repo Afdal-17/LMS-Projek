@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ManagerShell } from "@/components/manager/manager-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { EmptyState } from "@/components/ui/empty-error-state";
 
 type Member = {
   id: string;
@@ -299,6 +301,24 @@ export default function ManagerTeamPage() {
           type="search"
           value={search}
         />
+        <FilterTrigger
+          fields={[
+            {
+              key: "status",
+              label: copy.statusFilter,
+              onChange: (value) => setStatusFilter(value as MemberStatus),
+              options: [
+                { value: "all", label: copy.allStatuses },
+                { value: "waiting", label: copy.statuses.waiting },
+                { value: "completed", label: copy.statuses.completed },
+                { value: "notEvaluated", label: copy.statuses.notEvaluated },
+              ],
+              placeholder: copy.statusFilter,
+              value: statusFilter,
+            },
+          ]}
+          onReset={() => setStatusFilter("all")}
+        />
       </div>
 
       {filteredMembers.length > 0 ? (
@@ -369,12 +389,7 @@ export default function ManagerTeamPage() {
           </table>
         </div>
       ) : (
-        <p
-          className="mt-6 bg-[#F9FAFB] px-4 py-6 text-sm text-text-secondary"
-          role="status"
-        >
-          {copy.noResults}
-        </p>
+        <EmptyState message={copy.noResults} />
       )}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-text-secondary">

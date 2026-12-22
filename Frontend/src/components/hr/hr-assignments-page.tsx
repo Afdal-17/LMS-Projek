@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { HrShell } from "./hr-shell";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { EmployeePicker } from "@/components/ui/employee-picker";
+import { Toast } from "@/components/ui/toast";
+import { EmptyState } from "@/components/ui/empty-error-state";
 import { useEmployeeLocale } from "@/lib/employee-locale";
 
 const translations = {
@@ -46,6 +50,8 @@ const translations = {
     view: "Lihat",
     remindNotice: (name: string) => `Pengingat untuk "${name}" belum terhubung ke backend.`,
     viewNotice: (name: string) => `Detail penugasan "${name}" belum terhubung ke backend.`,
+    assignButton: "+ Tambah Penugasan",
+    pickerAssigned: (count: number) => `Berhasil menugaskan ${count} karyawan.`,
     close: "Tutup",
   },
   en: {
@@ -88,6 +94,8 @@ const translations = {
     view: "View",
     remindNotice: (name: string) => `Reminder for "${name}" is not connected to backend yet.`,
     viewNotice: (name: string) => `Assignment detail "${name}" is not connected to backend yet.`,
+    assignButton: "+ Add Assignment",
+    pickerAssigned: (count: number) => `Successfully assigned ${count} employees.`,
     close: "Close",
   },
 } as const;
@@ -130,7 +138,18 @@ export default function HrAssignmentsPage() {
   const [tab, setTab] = useState<Tab>("active");
   const [programFilter, setProgramFilter] = useState("");
   const [jobFilter, setJobFilter] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
+
+  const warn = (message: string) => {
+    setNoticeType("warning");
+    setNotice(message);
+  };
+  const succeed = (message: string) => {
+    setNoticeType("success");
+    setNotice(message);
+  };
 
   const matches = (program: string, job: string) =>
     (!programFilter || program === programFilter) && (!jobFilter || job === jobFilter);
@@ -217,9 +236,42 @@ export default function HrAssignmentsPage() {
               className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary"
             />
           </div>
+
+          <FilterTrigger
+            fields={[
+              { key: "program", label: copy.programFilter, onChange: setProgramFilter, options: programOptions, placeholder: copy.programFilter, value: programFilter },
+              { key: "job", label: copy.jobFilter, onChange: setJobFilter, options: jobOptions, placeholder: copy.jobFilter, value: jobFilter },
+            ]}
+            onReset={() => {
+              setProgramFilter("");
+              setJobFilter("");
+            }}
+          />
+
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="ml-auto h-10 rounded-sm bg-brand-navy px-5 text-sm font-semibold text-white hover:bg-brand-sidebar transition-colors"
+          >
+            {copy.assignButton}
+          </button>
         </div>
 
+        {pickerOpen && (
+          <EmployeePicker
+            employees={activeRows.map((r, idx) => ({ id: String(idx), name: r.employee }))}
+            onClose={() => setPickerOpen(false)}
+            onConfirm={(ids) => {
+              setPickerOpen(false);
+              succeed(copy.pickerAssigned(ids.length));
+            }}
+          />
+        )}
+
         {/* Tabel penugasan */}
+        {(tab === "active" ? activeRows : doneRows).length === 0 ? (
+          <EmptyState />
+        ) : (
         <div className="overflow-x-auto rounded-md border border-border-default">
           {tab === "active" ? (
             <table className="w-full min-w-[1000px] table-fixed border-collapse text-left text-sm">
@@ -261,7 +313,7 @@ export default function HrAssignmentsPage() {
                     <td className="p-3.5">
                       <button
                         className="text-[#2563EB] hover:opacity-80"
-                        onClick={() => setNotice(copy.remindNotice(row.employee))}
+                        onClick={() => warn(copy.remindNotice(row.employee))}
                         type="button"
                       >
                         {copy.remind}
@@ -314,7 +366,7 @@ export default function HrAssignmentsPage() {
                     <td className="p-3.5">
                       <button
                         className="text-[#2563EB] hover:opacity-80"
-                        onClick={() => setNotice(copy.viewNotice(row.employee))}
+                        onClick={() => warn(copy.viewNotice(row.employee))}
                         type="button"
                       >
                         {copy.view}
@@ -326,23 +378,9 @@ export default function HrAssignmentsPage() {
             </table>
           )}
         </div>
-
-        {notice && (
-          <div
-            aria-live="polite"
-            className="border border-border-default bg-surface-selected px-4 py-3 text-sm text-brand-navy"
-            role="status"
-          >
-            <span>{notice}</span>
-            <button
-              className="ml-4 font-semibold text-action-link hover:underline"
-              onClick={() => setNotice("")}
-              type="button"
-            >
-              {copy.close}
-            </button>
-          </div>
         )}
+
+        {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
       </div>
     </HrShell>
   );

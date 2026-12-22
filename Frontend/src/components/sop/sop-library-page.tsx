@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { EmployeeShell } from "@/components/layout/employee-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { ViewerSopModal } from "@/components/ui/viewer-sop-modal";
+import { EmptyState } from "@/components/ui/empty-error-state";
 
 const procedures = [
   {
@@ -141,7 +144,7 @@ export default function SopLibraryPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const [department, setDepartment] = useState<DepartmentFilter>("all");
   const [category, setCategory] = useState<CategoryFilter>("all");
-  const [actionNotice, setActionNotice] = useState("");
+  const [viewing, setViewing] = useState<(typeof procedures)[number] | null>(null);
   const copy = translations[locale];
 
   const filteredProcedures = procedures.filter(
@@ -182,10 +185,7 @@ export default function SopLibraryPage() {
     <EmployeeShell
       activePage="sop"
       locale={locale}
-      onLocaleChange={(nextLocale) => {
-        setLocale(nextLocale);
-        setActionNotice("");
-      }}
+      onLocaleChange={setLocale}
       pageTitle={copy.pageTitle}
     >
       <p className="text-sm leading-5 text-text-secondary">{copy.subtitle}</p>
@@ -224,6 +224,37 @@ export default function SopLibraryPage() {
             ))}
           </select>
         </label>
+
+        <FilterTrigger
+          fields={[
+            {
+              key: "department",
+              label: copy.department,
+              onChange: handleDepartmentChange,
+              options: [
+                { label: copy.allDepartments, value: "all" },
+                ...Object.entries(copy.departments).map(([value, label]) => ({ label, value })),
+              ],
+              placeholder: copy.department,
+              value: department,
+            },
+            {
+              key: "category",
+              label: copy.category,
+              onChange: handleCategoryChange,
+              options: [
+                { label: copy.allCategories, value: "all" },
+                ...Object.entries(copy.categories).map(([value, label]) => ({ label, value })),
+              ],
+              placeholder: copy.category,
+              value: category,
+            },
+          ]}
+          onReset={() => {
+            setDepartment("all");
+            setCategory("all");
+          }}
+        />
       </div>
 
       {filteredProcedures.length > 0 ? (
@@ -275,7 +306,7 @@ export default function SopLibraryPage() {
                     <td className="px-3">
                       <button
                         className="text-sm text-action-link hover:underline"
-                        onClick={() => setActionNotice(copy.unavailable(title))}
+                        onClick={() => setViewing(procedure)}
                         type="button"
                       >
                         {copy.view}
@@ -288,29 +319,28 @@ export default function SopLibraryPage() {
           </table>
         </div>
       ) : (
-        <p className="mt-6 text-sm text-text-secondary">{copy.noResults}</p>
+        <div className="mt-6">
+          <EmptyState message={copy.noResults} />
+        </div>
       )}
 
       <p aria-live="polite" className="mt-4 text-xs leading-[18px] text-text-secondary">
         {copy.shownCount(filteredProcedures.length)}
       </p>
 
-      {actionNotice && (
-        <div
-          aria-live="polite"
-          className="mt-4 flex items-center justify-between gap-4 border border-border-default bg-[#F9FAFB] px-4 py-3 text-sm text-text-secondary"
-          role="status"
-        >
-          <span>{actionNotice}</span>
-          <button
-            aria-label={copy.closeNotice}
-            className="shrink-0 text-action-link hover:underline"
-            onClick={() => setActionNotice("")}
-            type="button"
-          >
-            {copy.close}
-          </button>
-        </div>
+      {viewing && (
+        <ViewerSopModal
+          title={locale === "id" ? viewing.title : viewing.titleEn}
+          breadcrumb={[
+            copy.pageTitle,
+            locale === "id" ? viewing.title : viewing.titleEn,
+          ]}
+          code={viewing.code}
+          version={viewing.version}
+          effective={locale === "id" ? viewing.effectiveId : viewing.effectiveEn}
+          onConfirm={() => setViewing(null)}
+          onClose={() => setViewing(null)}
+        />
       )}
     </EmployeeShell>
   );
