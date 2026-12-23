@@ -1,0 +1,35 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('questions', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->uuid('assessment_id');
+            $table->foreign('assessment_id')->references('id')->on('assessments')->onDelete('cascade');
+            $table->string('question_type', 30); // multiple_choice, true_false, essay
+            $table->string('prompt_id', 255);
+            $table->string('prompt_en', 255);
+            $table->decimal('points', 5, 2)->default(1.00);
+            $table->integer('sequence_order')->default(0);
+            $table->boolean('is_active')->default(true);
+            $table->timestampsTz();
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('questions');
+    }
+};
