@@ -28,15 +28,17 @@ ditambahkan sesuai kebutuhan dengan `npx shadcn@latest add <component>`.
 ## Halaman login
 
 Route `/` mengarah ke `/login`. Form memiliki validasi lokal dan switch bahasa
-Indonesia/Inggris; autentikasi email maupun SSO belum dihubungkan ke backend
-atau penyedia identitas perusahaan.
+Indonesia/Inggris; autentikasi email terhubung ke `POST /api/v1/auth/login`
+(session cookie `laravel-session`), sedangkan SSO masih menunggu penyedia
+identitas perusahaan.
 
 ## Dashboard
 
 Route `/dashboard` menampilkan ringkasan tugas, status kompetensi, Learning
-path, dan contoh video tutorial. Data dashboard masih berupa konten contoh;
-aksi tugas dan pemutar video menampilkan pemberitahuan karena belum terhubung
-ke API atau berkas video.
+path, dan video tutorial. Data diambil dari API (`/dashboard/stats`,
+`/learning-assignments`, `/sop-assignments/my`, `/courses`); aksi tertentu
+(mis. menandai tugas selesai) masih menampilkan pemberitahuan karena belum
+tersambung ke API.
 
 ## Perintah
 

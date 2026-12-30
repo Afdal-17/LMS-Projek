@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Award,
   BadgeCheck,
@@ -8,14 +10,18 @@ import {
   GraduationCap,
   LayoutDashboard,
   ListChecks,
+  PanelLeftClose,
+  PanelLeftOpen,
   UserRound,
   UsersRound,
 } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { MobileNav } from "@/components/ui/mobile-nav";
+import { NotificationBell } from "@/components/ui/notification-bell";
 import type { EmployeeLocale } from "@/lib/employee-locale";
+import { getCachedAuthUser, getUserDisplayInfo, type UserResponse } from "@/lib/authService";
 
 export type HrPage =
   | "dashboard"
@@ -128,10 +134,16 @@ export function HrShell({
   pageTitle,
 }: HrShellProps) {
   const isIndonesian = locale === "id";
+  const [user, setUser] = useState<UserResponse | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    setUser(getCachedAuthUser());
+  }, []);
+  const { displayName, jobTitle, initials } = getUserDisplayInfo(user, "HR", "HR");
   const copy = {
     language: isIndonesian ? "Bahasa" : "Language",
     navigation: isIndonesian ? "Navigasi utama" : "Main navigation",
-    jobTitle: "HR",
+    jobTitle,
   };
   const mobileItems = navigation.map(({ id, href, idLabel, enLabel, icon }) => ({
     active: id === activePage,
@@ -147,20 +159,21 @@ export function HrShell({
         locale={locale}
         onLocaleChange={onLocaleChange}
       />
+      <NotificationBell locale={locale} />
       <span
-        aria-label="Profil Nadia Putri"
+        aria-label={`Profil ${displayName}`}
         className="flex size-8 items-center justify-center rounded-full bg-[#F3F4F6] text-xs font-medium text-text-primary"
         role="img"
-        title="Profil Nadia Putri"
+        title={`Profil ${displayName}`}
       >
-        NP
+        {initials}
       </span>
     </div>
   );
 
   return (
     <div className="min-h-screen bg-white lg:flex" lang={locale}>
-      <aside className="hidden relative bg-brand-navy text-white lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[232px] lg:flex-col">
+      <aside className={`hidden relative bg-brand-navy text-white transition-all duration-200 lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:flex-col ${collapsed ? "lg:w-[72px]" : "lg:w-[232px]"}`}>
         {/* Foto latar sidebar (desain baru): overlay navy, foto tampil menyeluruh */}
         <span
           aria-hidden="true"
@@ -173,14 +186,24 @@ export function HrShell({
           }}
         />
 
-        <div className="relative flex h-14 items-center px-5 shrink-0">
-          <img
-            alt="Corporate LMS"
-            className="h-11 w-auto"
-            height={200}
-            src="/Sidebar.svg"
-            width={600}
-          />
+        <div className="relative flex h-14 items-center justify-between px-4 shrink-0">
+          {!collapsed && (
+            <img
+              alt="Corporate LMS"
+              className="h-11 w-auto"
+              height={200}
+              src="/Sidebar.svg"
+              width={600}
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => setCollapsed((v) => !v)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="rounded-sm p-1.5 text-[#D6E4F6] hover:bg-brand-sidebar hover:text-white"
+          >
+            {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+          </button>
         </div>
 
         <nav
@@ -199,29 +222,32 @@ export function HrShell({
             return (
               <Link
                 aria-current={active ? "page" : undefined}
-                className={className}
+                className={`${className} ${collapsed ? "justify-center px-2" : ""}`}
                 href={href}
                 key={id}
+                title={label}
               >
                 <Icon aria-hidden="true" className="size-4 shrink-0" />
-                <span>{label}</span>
+                {!collapsed && <span>{label}</span>}
               </Link>
             );
           })}
         </nav>
 
-        <div className="relative hidden px-5 py-4 text-sm lg:mt-auto lg:block shrink-0 border-t border-white/10">
-          <p>Nadia Putri</p>
-          <p className="mt-1 text-xs text-[#D6E4F6]">{copy.jobTitle}</p>
-        </div>
+        {!collapsed && (
+          <div className="relative hidden px-5 py-4 text-sm lg:mt-auto lg:block shrink-0 border-t border-white/10">
+            <p>{displayName}</p>
+            <p className="mt-1 text-xs text-[#D6E4F6]">{copy.jobTitle}</p>
+          </div>
+        )}
       </aside>
 
-      <div className="min-w-0 flex-1 lg:ml-[232px]">
+      <div className={`min-w-0 flex-1 transition-all duration-200 ${collapsed ? "lg:ml-[72px]" : "lg:ml-[232px]"}`}>
         <MobileNav
           actions={headerActions}
           footer={
             <>
-              <p>Nadia Putri</p>
+              <p>{displayName}</p>
               <p className="mt-1 text-xs text-[#D6E4F6]">{copy.jobTitle}</p>
             </>
           }

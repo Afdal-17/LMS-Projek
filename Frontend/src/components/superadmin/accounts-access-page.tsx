@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { systemService } from "@/lib/systemService";
+import { getApiErrorMessage } from "@/lib/api";
 import { FilterTrigger } from "@/components/ui/filter-trigger";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { ModalForm } from "@/components/ui/modal-form";
 import { Toast } from "@/components/ui/toast";
+import { ErrorState } from "@/components/ui/empty-error-state";
 import { ChevronDown, Search, Check } from "lucide-react";
 
 const translations = {
@@ -84,6 +87,26 @@ const translations = {
     confirmActivateTitle: "Konfirmasi pengaktifan",
     confirmDeactivateMessage: (name: string) => `Apakah Anda yakin ingin menonaktifkan akun ${name}?`,
     confirmActivateMessage: (name: string) => `Apakah Anda yakin ingin mengaktifkan kembali akun ${name}?`,
+    neverLogin: "Belum pernah",
+    loadFailed: "Gagal memuat data dari server.",
+    saveFailed: "Gagal menyimpan perubahan.",
+    roleUpdated: "Peran berhasil diperbarui.",
+    editRoleTitle: "Ubah Peran",
+    editUserRole: "Ubah Peran",
+    editUserRoleTitle: (name: string) => `Ubah Peran: ${name}`,
+    userRoleUpdated: (name: string) => `Peran untuk ${name} berhasil diperbarui.`,
+    selectAtLeastOneRole: "Pilih satu peran.",
+    scopeTypes: {
+      global: "Global",
+      department: "Departemen",
+      team: "Tim sendiri",
+      personal: "Pribadi",
+    },
+    allDepartments: "Semua departemen",
+    allTeams: "Semua tim",
+    ownTeam: "Tim sendiri",
+    accountDetail: (name: string, email: string, role: string, dept: string, last: string) =>
+      `${name} — ${email} • Peran: ${role} • Departemen: ${dept} • Login terakhir: ${last}`,
   },
   en: {
     pageTitle: "Accounts & Access",
@@ -159,40 +182,68 @@ const translations = {
     confirmActivateTitle: "Activation confirmation",
     confirmDeactivateMessage: (name: string) => `Are you sure you want to deactivate the account ${name}?`,
     confirmActivateMessage: (name: string) => `Are you sure you want to reactivate the account ${name}?`,
+    neverLogin: "Never",
+    loadFailed: "Failed to load data from the server.",
+    saveFailed: "Failed to save changes.",
+    roleUpdated: "Role updated successfully.",
+    editRoleTitle: "Edit Role",
+    editUserRole: "Edit Role",
+    editUserRoleTitle: (name: string) => `Edit Role: ${name}`,
+    userRoleUpdated: (name: string) => `Role for ${name} updated successfully.`,
+    selectAtLeastOneRole: "Select one role.",
+    scopeTypes: {
+      global: "Global",
+      department: "Department",
+      team: "Own team",
+      personal: "Personal",
+    },
+    allDepartments: "All departments",
+    allTeams: "All teams",
+    ownTeam: "Own team",
+    accountDetail: (name: string, email: string, role: string, dept: string, last: string) =>
+      `${name} — ${email} • Role: ${role} • Department: ${dept} • Last login: ${last}`,
   },
 } as const;
 
-const accountsData = [
-  { name: "Nadia Putri", email: "nadia.putri@perusahaan.id", role: "Karyawan", department: "Operasional", status: "Aktif", lastLogin: "08 Des 2026, 08.10" },
-  { name: "Andi Saputra", email: "andi.saputra@perusahaan.id", role: "Manajer", department: "Operasional", status: "Aktif", lastLogin: "08 Des 2026, 07.45" },
-  { name: "Dewi Lestari", email: "dewi.lestari@perusahaan.id", role: "Karyawan", department: "Keuangan", status: "Aktif", lastLogin: "07 Des 2026, 16.20" },
-  { name: "Fajar Pratama", email: "fajar.pratama@perusahaan.id", role: "Karyawan", department: "SDM", status: "Nonaktif", lastLogin: "Belum pernah" },
-  { name: "Maya Sari", email: "maya.sari@perusahaan.id", role: "Karyawan", department: "Penjualan", status: "Nonaktif", lastLogin: "03 Des 2026, 10.05" },
-];
+type RawAccount = {
+  id: string;
+  email: string;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  name: string;
+  role: string;
+  roleCodes: string[];
+  department: string;
+};
 
-const rolesData = [
-  { name: "Superadmin", description: "Mengelola sistem dan seluruh hak akses.", usersCount: 2, status: "Aktif" },
-  { name: "HR", description: "Mengelola data karyawan dan pelatihan.", usersCount: 6, status: "Aktif" },
-  { name: "Manager", description: "Mengawasi tim dan menyetujui pengajuan.", usersCount: 12, status: "Aktif" },
-  { name: "Karyawan", description: "Mengakses materi dan menjalankan tugas.", usersCount: 84, status: "Aktif" },
-  { name: "Auditor", description: "Meninjau catatan aktivitas dan laporan.", usersCount: 3, status: "Aktif" },
-];
+type RawRole = {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  defaultScope: string;
+  usersCount: number;
+  modules: string;
+};
 
-const permissionsMatrix = [
-  { name: "Lihat", superadmin: true, hr: true, manager: true, employee: true },
-  { name: "Ubah", superadmin: true, hr: true, manager: true, employee: false },
-  { name: "Hapus", superadmin: true, hr: false, manager: false, employee: false },
-  { name: "Ekspor", superadmin: true, hr: true, manager: false, employee: false },
-  { name: "Setujui", superadmin: true, hr: true, manager: true, employee: false },
-];
+type PermRow = {
+  id: string;
+  code: string;
+  name: string;
+  module: string;
+  superadmin: boolean;
+  hr: boolean;
+  manager: boolean;
+  employee: boolean;
+};
 
-const scopeData = [
-  { role: "Superadmin", scope: "Global", departments: "Semua departemen", teams: "Semua tim", status: "Aktif" },
-  { role: "HR", scope: "Global", departments: "Semua departemen", teams: "Semua tim", status: "Aktif" },
-  { role: "Manager", scope: "Tim sendiri", departments: "Operasional", teams: "Tim Gudang", status: "Aktif" },
-  { role: "Karyawan", scope: "Pribadi", departments: "—", teams: "—", status: "Aktif" },
-  { role: "Auditor", scope: "Departemen", departments: "Keuangan", teams: "Semua tim di Keuangan", status: "Aktif" },
-];
+type RoleModalState = {
+  mode: "add" | "edit";
+  id?: string;
+  name: string;
+  description: string;
+  scope: string;
+};
 
 export default function AccountsAccessPage() {
   const { locale, setLocale } = useEmployeeLocale();
@@ -204,11 +255,20 @@ export default function AccountsAccessPage() {
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [accounts, setAccounts] = useState(accountsData);
-  const [deactivatingAccount, setDeactivatingAccount] = useState<{ name: string; status: string } | null>(null);
-  const [addRoleModalOpen, setAddRoleModalOpen] = useState(false);
+  const [accounts, setAccounts] = useState<RawAccount[]>([]);
+  const [roles, setRoles] = useState<RawRole[]>([]);
+  const [permRows, setPermRows] = useState<PermRow[]>([]);
+  const [deactivatingAccount, setDeactivatingAccount] = useState<{ id: string; name: string; active: boolean } | null>(null);
+  const [roleModal, setRoleModal] = useState<RoleModalState | null>(null);
+  const [userRoleModal, setUserRoleModal] = useState<{
+    id: string;
+    name: string;
+    email: string;
+    roleCode: string;
+  } | null>(null);
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState<"success" | "warning">("warning");
+  const [loadError, setLoadError] = useState(false);
 
   const warn = (message: string) => {
     setNoticeType("warning");
@@ -219,12 +279,155 @@ export default function AccountsAccessPage() {
     setNotice(message);
   };
 
-  const filteredAccounts = accounts.filter((acc) => {
-    const matchesSearch = acc.name.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesRole = roleFilter ? acc.role === roleFilter : true;
+  const loadAll = async () => {
+    try {
+      const [usersRes, rolesRes, permsRes] = await Promise.all([
+        systemService.getUsers(),
+        systemService.getRoles(),
+        systemService.getPermissions(),
+      ]);
+      setLoadError(false);
+
+      setRoles(
+        (rolesRes.data ?? []).map((r: any) => ({
+          id: r.id,
+          code: r.code,
+          name: r.name,
+          description: r.description ?? "",
+          defaultScope: r.default_scope,
+          usersCount: r.users_count ?? 0,
+          modules: [...new Set<string>((r.permissions ?? []).map((p: any) => p.module))].join(", "),
+        }))
+      );
+
+      setAccounts(
+        (usersRes.data ?? []).map((u: any) => ({
+          id: u.id,
+          email: u.email,
+          isActive: !!u.is_active,
+          lastLoginAt: u.last_login_at ?? null,
+          name: u.employee?.full_name ?? u.email.split("@")[0],
+          role: (u.roles ?? []).map((r: any) => r.name).join(", ") || "—",
+          roleCodes: (u.roles ?? []).map((r: any) => r.code).filter(Boolean),
+          department: u.employee?.department?.name ?? "—",
+        }))
+      );
+
+      const byRole: Record<string, Set<string>> = {};
+      for (const r of rolesRes.data ?? []) {
+        byRole[r.code] = new Set((r.permissions ?? []).map((p: any) => p.code));
+      }
+      setPermRows(
+        (permsRes.data ?? []).map((p: any) => ({
+          id: p.id ?? p.code,
+          code: p.code,
+          name: p.description || p.code,
+          module: p.module,
+          superadmin: byRole.superadmin?.has(p.code) ?? false,
+          hr: byRole.hr?.has(p.code) ?? false,
+          manager: byRole.manager?.has(p.code) ?? false,
+          employee: byRole.employee?.has(p.code) ?? false,
+        }))
+      );
+    } catch {
+      // Gagal sebelum ada data sama sekali → tampilkan kartu galat + "Coba lagi".
+      // Gagal saat refresh data lama → cukup toast agar konten tidak tertimpa.
+      if (accounts.length === 0 && roles.length === 0) {
+        setLoadError(true);
+      } else {
+        warn(copy.loadFailed);
+      }
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const displayAccounts = useMemo(
+    () =>
+      accounts.map((acc) => ({
+        ...acc,
+        status: acc.isActive ? copy.statuses.active : copy.statuses.inactive,
+        lastLogin: acc.lastLoginAt
+          ? new Date(acc.lastLoginAt).toLocaleString(locale === "id" ? "id-ID" : "en-GB", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : copy.neverLogin,
+      })),
+    [accounts, copy, locale]
+  );
+
+  const filteredAccounts = displayAccounts.filter((acc) => {
+    const matchesSearch = (acc.name ?? "").toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesRole = roleFilter ? acc.role.split(", ").includes(roleFilter) : true;
     const matchesStatus = statusFilter ? acc.status === statusFilter : true;
     return matchesSearch && matchesRole && matchesStatus;
   });
+
+  const moduleOptions = useMemo(() => [...new Set(permRows.map((p) => p.module))].sort(), [permRows]);
+
+  const displayScopes = useMemo(
+    () =>
+      roles.map((r) => ({
+        id: r.id,
+        role: r.name,
+        scope: copy.scopeTypes[r.defaultScope as keyof typeof copy.scopeTypes] ?? r.defaultScope,
+        departments: r.defaultScope === "global" ? copy.allDepartments : "—",
+        teams:
+          r.defaultScope === "global" ? copy.allTeams : r.defaultScope === "team" ? copy.ownTeam : "—",
+        status: copy.statuses.active,
+        defaultScope: r.defaultScope,
+      })),
+    [roles, copy]
+  );
+
+  const saveRole = async () => {
+    if (!roleModal) return;
+    try {
+      if (roleModal.mode === "add") {
+        await systemService.createRole({
+          name: roleModal.name,
+          description: roleModal.description || undefined,
+        });
+        succeed(copy.addRoleSuccess);
+      } else {
+        await systemService.updateRole(roleModal.id!, {
+          name: roleModal.name,
+          description: roleModal.description,
+          default_scope: roleModal.scope,
+        });
+        succeed(copy.roleUpdated);
+      }
+      setRoleModal(null);
+      loadAll();
+    } catch (err: unknown) {
+      warn(getApiErrorMessage(err, copy.saveFailed));
+    }
+  };
+
+  const saveUserRoles = async () => {
+    if (!userRoleModal) return;
+    if (!userRoleModal.roleCode) {
+      warn(copy.selectAtLeastOneRole);
+      return;
+    }
+    try {
+      await systemService.updateUser(userRoleModal.id, {
+        role_codes: [userRoleModal.roleCode],
+      });
+      succeed(copy.userRoleUpdated(userRoleModal.name));
+      setUserRoleModal(null);
+      loadAll();
+    } catch (err: unknown) {
+      warn(getApiErrorMessage(err, copy.saveFailed));
+    }
+  };
 
   return (
     <SuperadminShell
@@ -271,8 +474,10 @@ export default function AccountsAccessPage() {
           </nav>
         </div>
 
+        {loadError && <ErrorState message={copy.loadFailed} onRetry={loadAll} />}
+
         {/* Tab 1: Akun */}
-        {activeTab === "accounts" && (
+        {!loadError && activeTab === "accounts" && (
           <div className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="relative w-full sm:w-48">
@@ -283,8 +488,11 @@ export default function AccountsAccessPage() {
                   className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
                 >
                   <option value="">{copy.roleFilter}</option>
-                  <option value="Karyawan">Karyawan</option>
-                  <option value="Manajer">Manajer</option>
+                  {roles.map((role) => (
+                    <option key={role.id} value={role.name}>
+                      {role.name}
+                    </option>
+                  ))}
                 </select>
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
@@ -297,8 +505,8 @@ export default function AccountsAccessPage() {
                   className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
                 >
                   <option value="">{copy.statusFilter}</option>
-                  <option value="Aktif">Aktif</option>
-                  <option value="Nonaktif">Nonaktif</option>
+                  <option value={copy.statuses.active}>{copy.statuses.active}</option>
+                  <option value={copy.statuses.inactive}>{copy.statuses.inactive}</option>
                 </select>
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
@@ -316,8 +524,8 @@ export default function AccountsAccessPage() {
 
               <FilterTrigger
                 fields={[
-                  { key: "role", label: copy.roleFilter, onChange: setRoleFilter, options: ["Karyawan", "Manajer"], placeholder: copy.roleFilter, value: roleFilter },
-                  { key: "status", label: copy.statusFilter, onChange: setStatusFilter, options: ["Aktif", "Nonaktif"], placeholder: copy.statusFilter, value: statusFilter },
+                  { key: "role", label: copy.roleFilter, onChange: setRoleFilter, options: roles.map((r) => r.name), placeholder: copy.roleFilter, value: roleFilter },
+                  { key: "status", label: copy.statusFilter, onChange: setStatusFilter, options: [copy.statuses.active, copy.statuses.inactive], placeholder: copy.statusFilter, value: statusFilter },
                 ]}
                 onReset={() => {
                   setRoleFilter("");
@@ -350,9 +558,9 @@ export default function AccountsAccessPage() {
                 </thead>
                 <tbody className="divide-y border-border-default">
                   {filteredAccounts.map((acc) => {
-                    const isAktif = acc.status === "Aktif";
+                    const isAktif = acc.isActive;
                     return (
-                      <tr key={acc.email} className="hover:bg-surface-selected/50">
+                      <tr key={acc.id} className="hover:bg-surface-selected/50">
                         <td className="p-3.5 font-medium">{acc.name}</td>
                         <td className="p-3.5 text-text-secondary truncate">{acc.email}</td>
                         <td className="p-3.5 text-text-secondary">{acc.role}</td>
@@ -367,10 +575,10 @@ export default function AccountsAccessPage() {
                           </span>
                         </td>
                         <td className="p-3.5 text-text-secondary">{acc.lastLogin}</td>
-                        <td className="p-3.5 space-x-3">
+                        <td className="p-3.5 space-x-3 whitespace-nowrap">
                           <button
                             type="button"
-                            onClick={() => warn(copy.notice(copy.actions.view, acc.name))}
+                            onClick={() => succeed(copy.accountDetail(acc.name, acc.email, acc.role, acc.department, acc.lastLogin))}
                             className="text-action-link hover:underline"
                           >
                             {copy.actions.view}
@@ -378,9 +586,24 @@ export default function AccountsAccessPage() {
                           <button
                             type="button"
                             onClick={() =>
-                              setDeactivatingAccount({
+                              setUserRoleModal({
+                                id: acc.id,
                                 name: acc.name,
-                                status: acc.status,
+                                email: acc.email,
+                                roleCode: acc.roleCodes[0] ?? "",
+                              })
+                            }
+                            className="text-action-link hover:underline"
+                          >
+                            {copy.editUserRole}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeactivatingAccount({
+                                id: acc.id,
+                                name: acc.name,
+                                active: acc.isActive,
                               })
                             }
                             className="text-action-link hover:underline"
@@ -400,12 +623,12 @@ export default function AccountsAccessPage() {
         )}
 
         {/* Tab 2: Peran */}
-        {activeTab === "roles" && (
+        {!loadError && activeTab === "roles" && (
           <div className="space-y-4">
             <div>
               <button
                 type="button"
-                onClick={() => setAddRoleModalOpen(true)}
+                onClick={() => setRoleModal({ mode: "add", name: "", description: "", scope: "personal" })}
                 className="rounded-sm bg-brand-navy px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors"
               >
                 {copy.addRole}
@@ -431,20 +654,28 @@ export default function AccountsAccessPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-default">
-                  {rolesData.map((role) => (
-                    <tr key={role.name} className="hover:bg-surface-selected/50">
+                  {roles.map((role) => (
+                    <tr key={role.id} className="hover:bg-surface-selected/50">
                       <td className="p-3.5 font-semibold text-text-primary">{role.name}</td>
-                      <td className="p-3.5 text-text-secondary">{role.description}</td>
+                      <td className="p-3.5 text-text-secondary">{role.description || role.modules || "—"}</td>
                       <td className="p-3.5 text-text-secondary">{role.usersCount}</td>
                       <td className="p-3.5">
                         <span className="inline-flex rounded-sm bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                          {role.status}
+                          {copy.statuses.active}
                         </span>
                       </td>
                       <td className="p-3.5">
                         <button
                           type="button"
-                          onClick={() => warn(copy.notice(copy.editRole, role.name))}
+                          onClick={() =>
+                            setRoleModal({
+                              mode: "edit",
+                              id: role.id,
+                              name: role.name,
+                              description: role.description,
+                              scope: role.defaultScope,
+                            })
+                          }
                           className="text-action-link hover:underline"
                         >
                           {copy.editRole}
@@ -459,7 +690,7 @@ export default function AccountsAccessPage() {
         )}
 
         {/* Tab 3: Izin */}
-        {activeTab === "permissions" && (
+        {!loadError && activeTab === "permissions" && (
           <div className="space-y-4">
             <div className="relative w-full sm:w-56">
               <select
@@ -469,17 +700,18 @@ export default function AccountsAccessPage() {
                 className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
               >
                 <option value="">{copy.moduleFilter}</option>
-                <option value="Kursus">Kursus</option>
-                <option value="SOP">SOP</option>
-                <option value="Asesmen">Asesmen</option>
-                <option value="Sertifikat">Sertifikat</option>
+                {moduleOptions.map((module) => (
+                  <option key={module} value={module}>
+                    {module}
+                  </option>
+                ))}
               </select>
               <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
             </div>
 
             <FilterTrigger
               fields={[
-                { key: "module", label: copy.moduleFilter, onChange: setSelectedModule, options: ["Kursus", "SOP", "Asesmen", "Sertifikat"], placeholder: copy.moduleFilter, value: selectedModule },
+                { key: "module", label: copy.moduleFilter, onChange: setSelectedModule, options: moduleOptions, placeholder: copy.moduleFilter, value: selectedModule },
               ]}
               onReset={() => setSelectedModule("")}
             />
@@ -503,8 +735,10 @@ export default function AccountsAccessPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-default">
-                  {permissionsMatrix.map((perm) => (
-                    <tr key={perm.name} className="hover:bg-surface-selected/50">
+                  {permRows
+                    .filter((perm) => !selectedModule || perm.module === selectedModule)
+                    .map((perm) => (
+                    <tr key={perm.code} className="hover:bg-surface-selected/50">
                       <td className="p-3.5 font-medium text-text-primary">{perm.name}</td>
                       {(["superadmin", "hr", "manager", "employee"] as const).map((key) => (
                         <td key={key} className="p-3.5 text-center">
@@ -532,7 +766,7 @@ export default function AccountsAccessPage() {
         )}
 
         {/* Tab 4: Cakupan Akses */}
-        {activeTab === "scope" && (
+        {!loadError && activeTab === "scope" && (
           <div className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="relative w-full sm:w-56">
@@ -543,11 +777,11 @@ export default function AccountsAccessPage() {
                   className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
                 >
                   <option value="">{copy.scopeFilter}</option>
-                  <option value="Superadmin">Superadmin</option>
-                  <option value="HR">HR</option>
-                  <option value="Manager">Manager</option>
-                  <option value="Karyawan">Karyawan</option>
-                  <option value="Auditor">Auditor</option>
+                  {roles.map((role) => (
+                    <option key={role.id} value={role.name}>
+                      {role.name}
+                    </option>
+                  ))}
                 </select>
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
@@ -560,18 +794,18 @@ export default function AccountsAccessPage() {
                   className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
                 >
                   <option value="">{copy.scopeTypeFilter}</option>
-                  <option value="Global">Global</option>
-                  <option value="Departemen">Departemen</option>
-                  <option value="Tim sendiri">Tim sendiri</option>
-                  <option value="Pribadi">Pribadi</option>
+                  <option value={copy.scopeTypes.global}>{copy.scopeTypes.global}</option>
+                  <option value={copy.scopeTypes.department}>{copy.scopeTypes.department}</option>
+                  <option value={copy.scopeTypes.team}>{copy.scopeTypes.team}</option>
+                  <option value={copy.scopeTypes.personal}>{copy.scopeTypes.personal}</option>
                 </select>
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
 
               <FilterTrigger
                 fields={[
-                  { key: "scopeRole", label: copy.scopeFilter, onChange: setScopeRole, options: ["Superadmin", "HR", "Manager", "Karyawan", "Auditor"], placeholder: copy.scopeFilter, value: scopeRole },
-                  { key: "scopeType", label: copy.scopeTypeFilter, onChange: setScopeType, options: ["Global", "Departemen", "Tim sendiri", "Pribadi"], placeholder: copy.scopeTypeFilter, value: scopeType },
+                  { key: "scopeRole", label: copy.scopeFilter, onChange: setScopeRole, options: roles.map((r) => r.name), placeholder: copy.scopeFilter, value: scopeRole },
+                  { key: "scopeType", label: copy.scopeTypeFilter, onChange: setScopeType, options: [copy.scopeTypes.global, copy.scopeTypes.department, copy.scopeTypes.team, copy.scopeTypes.personal], placeholder: copy.scopeTypeFilter, value: scopeType },
                 ]}
                 onReset={() => {
                   setScopeRole("");
@@ -601,14 +835,14 @@ export default function AccountsAccessPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-default">
-                  {scopeData
+                  {displayScopes
                     .filter(
                       (s) =>
                         (!scopeRole || s.role === scopeRole) &&
                         (!scopeType || s.scope === scopeType),
                     )
                     .map((s) => (
-                      <tr key={s.role} className="hover:bg-surface-selected/50">
+                      <tr key={s.id} className="hover:bg-surface-selected/50">
                         <td className="p-3.5 font-semibold text-text-primary">{s.role}</td>
                         <td className="p-3.5 text-text-secondary">{s.scope}</td>
                         <td className="p-3.5 text-text-secondary">{s.departments}</td>
@@ -621,7 +855,18 @@ export default function AccountsAccessPage() {
                         <td className="p-3.5">
                           <button
                             type="button"
-                            onClick={() => warn(copy.notice(copy.editRole, s.role))}
+                            onClick={() => {
+                              const role = roles.find((r) => r.id === s.id);
+                              if (role) {
+                                setRoleModal({
+                                  mode: "edit",
+                                  id: role.id,
+                                  name: role.name,
+                                  description: role.description,
+                                  scope: role.defaultScope,
+                                });
+                              }
+                            }}
                             className="text-action-link hover:underline"
                           >
                             {copy.editRole}
@@ -637,42 +882,106 @@ export default function AccountsAccessPage() {
 
         {deactivatingAccount && (
           <ConfirmModal
-            danger={deactivatingAccount.status === "Aktif"}
-            title={deactivatingAccount.status === "Aktif" ? copy.confirmDeactivateTitle : copy.confirmActivateTitle}
+            danger={deactivatingAccount.active}
+            title={deactivatingAccount.active ? copy.confirmDeactivateTitle : copy.confirmActivateTitle}
             message={
-              deactivatingAccount.status === "Aktif"
+              deactivatingAccount.active
                 ? copy.confirmDeactivateMessage(deactivatingAccount.name)
                 : copy.confirmActivateMessage(deactivatingAccount.name)
             }
-            onConfirm={(reason) => {
-              setAccounts(
-                accounts.map((acc) =>
-                  acc.name === deactivatingAccount.name
-                    ? { ...acc, status: acc.status === "Aktif" ? "Nonaktif" : "Aktif" }
-                    : acc
-                )
-              );
-              succeed(copy.statusChanged(deactivatingAccount.name, reason));
-              setDeactivatingAccount(null);
+            onConfirm={async (reason) => {
+              try {
+                await systemService.toggleUserStatus(deactivatingAccount.id);
+                succeed(copy.statusChanged(deactivatingAccount.name, reason));
+                setDeactivatingAccount(null);
+                loadAll();
+              } catch (err: unknown) {
+                warn(getApiErrorMessage(err, copy.saveFailed));
+                setDeactivatingAccount(null);
+              }
             }}
             onClose={() => setDeactivatingAccount(null)}
           />
         )}
 
-        {addRoleModalOpen && (
+        {roleModal && (
           <ModalForm
-            title={copy.addRoleTitle}
-            isOpen={addRoleModalOpen}
-            onClose={() => setAddRoleModalOpen(false)}
-            onSubmit={() => succeed(copy.addRoleSuccess)}
+            title={roleModal.mode === "add" ? copy.addRoleTitle : copy.editRoleTitle}
+            isOpen={!!roleModal}
+            onClose={() => setRoleModal(null)}
+            onSubmit={saveRole}
           >
             <div>
               <label className="block text-xs font-semibold text-text-secondary mb-1">{copy.roleNameLabel}</label>
-              <input type="text" placeholder={copy.roleNamePlaceholder} className="h-10 w-full rounded-sm border border-border-default px-3 text-sm outline-none focus:border-brand-navy" />
+              <input
+                type="text"
+                value={roleModal.name}
+                onChange={(e) => setRoleModal({ ...roleModal, name: e.target.value })}
+                placeholder={copy.roleNamePlaceholder}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm outline-none focus:border-brand-navy"
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-text-secondary mb-1">{copy.roleDescLabel}</label>
-              <input type="text" placeholder={copy.roleDescPlaceholder} className="h-10 w-full rounded-sm border border-border-default px-3 text-sm outline-none focus:border-brand-navy" />
+              <input
+                type="text"
+                value={roleModal.description}
+                onChange={(e) => setRoleModal({ ...roleModal, description: e.target.value })}
+                placeholder={copy.roleDescPlaceholder}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm outline-none focus:border-brand-navy"
+              />
+            </div>
+            {roleModal.mode === "edit" && (
+              <div>
+                <label className="block text-xs font-semibold text-text-secondary mb-1">{copy.scopeTypeFilter}</label>
+                <select
+                  value={roleModal.scope}
+                  onChange={(e) => setRoleModal({ ...roleModal, scope: e.target.value })}
+                  className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm text-text-secondary outline-none focus:border-brand-navy"
+                >
+                  <option value="global">{copy.scopeTypes.global}</option>
+                  <option value="department">{copy.scopeTypes.department}</option>
+                  <option value="team">{copy.scopeTypes.team}</option>
+                  <option value="personal">{copy.scopeTypes.personal}</option>
+                </select>
+              </div>
+            )}
+          </ModalForm>
+        )}
+
+        {userRoleModal && (
+          <ModalForm
+            title={copy.editUserRoleTitle(userRoleModal.name)}
+            isOpen={!!userRoleModal}
+            onClose={() => setUserRoleModal(null)}
+            onSubmit={saveUserRoles}
+          >
+            <div className="space-y-3">
+              <p className="text-xs text-text-secondary">{userRoleModal.email}</p>
+              <div className="space-y-2 rounded-sm border border-border-default p-3">
+                {roles.map((r) => {
+                  const checked = userRoleModal.roleCode === r.code;
+                  return (
+                    <label key={r.id} className="flex cursor-pointer items-center gap-2.5 text-sm text-text-primary">
+                      <input
+                        type="radio"
+                        name="user-role"
+                        checked={checked}
+                        onChange={() =>
+                          setUserRoleModal((prev) =>
+                            prev ? { ...prev, roleCode: r.code } : prev
+                          )
+                        }
+                        className="size-4 border-border-default"
+                      />
+                      <span>
+                        <span className="font-medium">{r.name}</span>{" "}
+                        <span className="text-xs text-text-secondary">({r.code})</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
           </ModalForm>
         )}

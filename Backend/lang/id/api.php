@@ -33,6 +33,12 @@ return [
     'assessment' => [
         'max_attempts_reached' => 'Maksimum percobaan ujian telah tercapai.',
         'already_submitted' => 'Percobaan ujian ini sudah disubmit sebelumnya.',
+        'not_found' => 'Assessment tidak ditemukan.',
+        'in_use' => 'Assessment sudah memiliki riwayat pengerjaan dan tidak dapat dihapus.',
+    ],
+    'course' => [
+        'not_found' => 'Kursus tidak ditemukan.',
+        'in_use' => 'Kursus masih memiliki data terkait dan tidak dapat dihapus.',
     ],
     'competency' => [
         'not_found' => 'Kompetensi tidak ditemukan.',
@@ -43,6 +49,7 @@ return [
     ],
     'position' => [
         'not_found' => 'Posisi tidak ditemukan.',
+        'in_use' => 'Jabatan masih digunakan oleh karyawan.',
     ],
     'position_competency' => [
         'not_found' => 'Syarat kompetensi posisi tidak ditemukan.',
@@ -50,5 +57,16 @@ return [
     ],
     'employee' => [
         'not_found' => 'Karyawan tidak ditemukan.',
+        'in_use' => 'Karyawan masih terkait dengan SOP, penilaian, atau pengakuan.',
+    ],
+    'department' => [
+        'not_found' => 'Departemen tidak ditemukan.',
+        'in_use' => 'Departemen masih memiliki karyawan atau jabatan.',
+    ],
+    'role' => [
+        'exists' => 'Kode peran sudah digunakan.',
+    ],
+    'certificate_template' => [
+        'in_use' => 'Template masih dipakai oleh sertifikat yang sudah diterbitkan.',
     ],
 ];

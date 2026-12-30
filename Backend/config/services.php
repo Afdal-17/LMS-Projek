@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    'sso' => [
+        'enabled' => filter_var(env('SSO_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'provider_name' => env('SSO_PROVIDER_NAME', 'SSO Perusahaan'),
+        'client_id' => env('SSO_CLIENT_ID', ''),
+        'client_secret' => env('SSO_CLIENT_SECRET', ''),
+        'authorize_url' => env('SSO_AUTHORIZE_URL', ''),
+        'token_url' => env('SSO_TOKEN_URL', ''),
+        'userinfo_url' => env('SSO_USERINFO_URL', ''),
+        'scopes' => env('SSO_SCOPES', 'openid email profile'),
+        'redirect_uri' => env('SSO_REDIRECT_URI', ''),
+        'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
+    ],
+
 ];

@@ -10,6 +10,7 @@ class Position extends Model
     use HasFactory;
 
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = [
@@ -17,6 +18,7 @@ class Position extends Model
         'department_id',
         'code',
         'name',
+        'level',
         'is_active',
     ];
 

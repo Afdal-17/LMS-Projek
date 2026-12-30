@@ -10,6 +10,7 @@ class LearningPath extends Model
     use HasFactory;
 
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = [
@@ -23,6 +24,7 @@ class LearningPath extends Model
         'target_position_id',
         'default_due_days',
         'renewal_interval_months',
+        'is_mandatory',
         'is_active',
     ];
 
@@ -31,6 +33,7 @@ class LearningPath extends Model
         return [
             'default_due_days' => 'integer',
             'renewal_interval_months' => 'integer',
+            'is_mandatory' => 'boolean',
             'is_active' => 'boolean',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',

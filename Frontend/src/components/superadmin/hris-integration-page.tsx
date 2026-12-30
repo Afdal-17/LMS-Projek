@@ -1,24 +1,61 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
 import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { ModalForm } from "@/components/ui/modal-form";
+import { EmptyState } from "@/components/ui/empty-error-state";
 import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import { Toast } from "@/components/ui/toast";
+import { reportService } from "@/lib/reportService";
+import { systemService } from "@/lib/systemService";
+import { getApiErrorMessage } from "@/lib/api";
+
+interface SyncLogRow {
+  id: string;
+  trigger_type?: string;
+  status?: string;
+  total_records?: number;
+  succeeded_records?: number;
+  failed_records?: number;
+  skipped_records?: number;
+  error_details?: unknown;
+  started_at?: string;
+  finished_at?: string;
+  created_at?: string;
+  triggered_by?: { email?: string };
+}
+
+interface FieldMappingRow {
+  id: string;
+  hris_field: string;
+  lms_entity: string;
+  lms_field: string;
+  is_required: boolean;
+  transform_rule?: string | null;
+}
 
 const translations = {
   id: {
     pageTitle: "Integrasi HRIS",
     subtitle: "Kelola koneksi, sinkronisasi, log, dan pemetaan data HRIS.",
     apiSubtitle: "Alamat dan kunci akses koneksi ke HRIS.",
-    logSubtitle: "Catatan setiap permintaan ke HRIS.",
+    logSubtitle: "Catatan riwayat sinkronisasi HRIS dari server.",
     mappingSubtitle: "Hubungkan field HRIS dengan data LMS.",
     addMapping: "Tambah pemetaan",
+    editMapping: "Ubah pemetaan",
+    delete: "Hapus",
+    yes: "Ya",
+    no: "Tidak",
+    emptyLogs: "Belum ada riwayat sinkronisasi HRIS.",
+    emptyMappings: "Belum ada pemetaan field HRIS.",
+    emptyErrors: "Tidak ada kesalahan tercatat.",
     mappingTable: {
       hrisField: "Field HRIS",
+      lmsEntity: "Entitas LMS",
       lmsField: "Field LMS",
-      sampleValue: "Contoh nilai",
+      transform: "Aturan Transformasi",
       required: "Wajib",
       action: "Aksi",
     },
@@ -28,16 +65,17 @@ const translations = {
     },
     logTable: {
       time: "Waktu",
-      endpoint: "Endpoint",
-      method: "Metode",
-      responseCode: "Kode respons",
-      duration: "Durasi",
+      type: "Tipe",
+      processed: "Diproses",
+      failed: "Gagal",
+      triggeredBy: "Dipicu oleh",
       status: "Status",
     },
     logStatuses: {
       success: "Berhasil",
       failed: "Gagal",
-      accepted: "Diterima",
+      partial: "Sebagian",
+      running: "Berjalan",
     },
     form: {
       apiUrl: "Alamat API",
@@ -45,7 +83,6 @@ const translations = {
       timezone: "Zona waktu",
       schedule: "Jadwal sinkronisasi",
       autoSync: "Sinkronisasi otomatis",
-      testConnection: "Uji koneksi",
       save: "Simpan",
       showApiKey: "Tampilkan kunci API",
       hideApiKey: "Sembunyikan kunci API",
@@ -58,6 +95,10 @@ const translations = {
     },
     lastSync: "Sinkronisasi terakhir",
     syncNow: "Sinkronkan sekarang",
+    syncModalTitle: "Picu Sinkronisasi Manual HRIS",
+    syncPayloadLabel: "Data Records (JSON array)",
+    syncPayloadHint:
+      "Wajib: employee_id, full_name, work_email. Opsional: department_id / department_name, position_id / position_name, manager_id (ID eksternal atasan), employee_number, join_date, employment_status, work_location.",
     dataCount: (count: number) => `${count} data`,
     table: {
       time: "Waktu",
@@ -71,31 +112,48 @@ const translations = {
     types: {
       scheduled: "Terjadwal",
       manual: "Manual",
+      webhook: "Webhook",
     },
     statuses: {
       success: "Berhasil",
       partial: "Sebagian gagal",
+      started: "Berjalan",
+      none: "Belum ada",
     },
-    errorDetail: "Detail kesalahan",
+    errorDetail: "Ringkasan kesalahan terbaru",
     errorTable: {
-      employeeId: "Employee ID",
-      field: "Field",
+      time: "Waktu",
+      status: "Status",
       message: "Pesan",
     },
-    notice: (action: string) => `Aksi "${action}" belum terhubung ke backend.`,
     edit: "Ubah",
+    saveSuccess: "Perubahan berhasil disimpan.",
+    saveFailed: "Gagal menyimpan perubahan.",
+    loadFailed: "Gagal memuat data integrasi HRIS.",
+    syncTriggered: "Sinkronisasi HRIS berhasil dimasukkan ke antrean.",
+    syncFailed: "Gagal memicu sinkronisasi HRIS.",
+    invalidJson: "Format JSON records tidak valid.",
+    deleted: "Pemetaan berhasil dihapus.",
   },
   en: {
     pageTitle: "HRIS Integration",
     subtitle: "Manage connections, synchronization, logs, and HRIS data field mapping.",
     apiSubtitle: "Connection address and access key to HRIS.",
-    logSubtitle: "Logs of every request made to HRIS.",
+    logSubtitle: "HRIS synchronization log history from server.",
     mappingSubtitle: "Connect HRIS fields with LMS data.",
     addMapping: "Add mapping",
+    editMapping: "Edit mapping",
+    delete: "Delete",
+    yes: "Yes",
+    no: "No",
+    emptyLogs: "No HRIS sync history yet.",
+    emptyMappings: "No HRIS field mappings yet.",
+    emptyErrors: "No errors recorded.",
     mappingTable: {
       hrisField: "HRIS field",
+      lmsEntity: "LMS entity",
       lmsField: "LMS field",
-      sampleValue: "Sample value",
+      transform: "Transform Rule",
       required: "Required",
       action: "Action",
     },
@@ -105,24 +163,24 @@ const translations = {
     },
     logTable: {
       time: "Time",
-      endpoint: "Endpoint",
-      method: "Method",
-      responseCode: "Response code",
-      duration: "Duration",
+      type: "Type",
+      processed: "Processed",
+      failed: "Failed",
+      triggeredBy: "Triggered by",
       status: "Status",
     },
     logStatuses: {
       success: "Success",
       failed: "Failed",
-      accepted: "Accepted",
+      partial: "Partial",
+      running: "Running",
     },
     form: {
       apiUrl: "API URL",
       apiKey: "API key",
-      timezone: "Time zone",
+      timezone: "Timezone",
       schedule: "Sync schedule",
-      autoSync: "Automatic synchronization",
-      testConnection: "Test connection",
+      autoSync: "Auto sync",
       save: "Save",
       showApiKey: "Show API key",
       hideApiKey: "Hide API key",
@@ -130,11 +188,15 @@ const translations = {
     tabs: {
       sync: "Synchronization",
       apiConfig: "API Configuration",
-      log: "Logs",
+      log: "Log",
       fieldMapping: "Field Mapping",
     },
-    lastSync: "Last synchronization",
+    lastSync: "Last sync",
     syncNow: "Sync now",
+    syncModalTitle: "Trigger Manual HRIS Sync",
+    syncPayloadLabel: "Records Payload (JSON array)",
+    syncPayloadHint:
+      "Required: employee_id, full_name, work_email. Optional: department_id / department_name, position_id / position_name, manager_id (external ID of the manager), employee_number, join_date, employment_status, work_location.",
     dataCount: (count: number) => `${count} records`,
     table: {
       time: "Time",
@@ -148,74 +210,227 @@ const translations = {
     types: {
       scheduled: "Scheduled",
       manual: "Manual",
+      webhook: "Webhook",
     },
     statuses: {
       success: "Success",
-      partial: "Partial failed",
+      partial: "Partial failure",
+      started: "Running",
+      none: "None yet",
     },
-    errorDetail: "Error details",
+    errorDetail: "Recent error summary",
     errorTable: {
-      employeeId: "Employee ID",
-      field: "Field",
+      time: "Time",
+      status: "Status",
       message: "Message",
     },
-    notice: (action: string) => `Action "${action}" is not connected to backend yet.`,
     edit: "Edit",
+    saveSuccess: "Changes saved successfully.",
+    saveFailed: "Failed to save changes.",
+    loadFailed: "Failed to load HRIS integration data.",
+    syncTriggered: "HRIS synchronization queued successfully.",
+    syncFailed: "Failed to trigger HRIS sync.",
+    invalidJson: "Invalid JSON format for records.",
+    deleted: "Mapping deleted successfully.",
   },
 } as const;
-
-const syncHistoryData = [
-  { time: "02 Des 2026 06:00", type: "Terjadwal", processed: 98, failed: 0, skipped: 0, duration: "42 detik", status: "Berhasil" },
-  { time: "01 Des 2026 06:00", type: "Terjadwal", processed: 96, failed: 0, skipped: 2, duration: "45 detik", status: "Berhasil" },
-  { time: "30 Nov 2026 14:35", type: "Manual", processed: 95, failed: 3, skipped: 0, duration: "53 detik", status: "Sebagian gagal" },
-  { time: "30 Nov 2026 06:00", type: "Terjadwal", processed: 97, failed: 0, skipped: 1, duration: "40 detik", status: "Berhasil" },
-  { time: "29 Nov 2026 06:00", type: "Terjadwal", processed: 98, failed: 0, skipped: 0, duration: "41 detik", status: "Berhasil" },
-];
-
-const errorDetailsData = [
-  { employeeId: "KRY-0142", field: "Email kerja", message: "Alamat email tidak valid." },
-  { employeeId: "KRY-0218", field: "Departemen", message: "Departemen tidak ditemukan." },
-  { employeeId: "KRY-0306", field: "Jabatan", message: "Jabatan belum dipetakan." },
-];
-
-const logData = [
-  { time: "18 Agustus 2026, 09.18.42", endpoint: "/api/karyawan", method: "GET", code: 200, duration: "248 md", status: "Berhasil" },
-  { time: "18 Agustus 2026, 09.18.41", endpoint: "/api/departemen", method: "GET", code: 200, duration: "172 md", status: "Berhasil" },
-  { time: "18 Agustus 2026, 09.18.38", endpoint: "/api/jabatan", method: "GET", code: 503, duration: "1,2 dtk", status: "Gagal" },
-  { time: "18 Agustus 2026, 08.45.12", endpoint: "/api/sinkronisasi", method: "POST", code: 202, duration: "316 md", status: "Diterima" },
-  { time: "18 Agustus 2026, 08.43.56", endpoint: "/api/koneksi", method: "GET", code: 200, duration: "98 md", status: "Berhasil" },
-];
-
-const fieldMappingData = [
-  { hrisField: "employee_id", lmsField: "ID karyawan", sample: "KRY-00124", required: "Ya" },
-  { hrisField: "full_name", lmsField: "Nama lengkap", sample: "Rina Wibowo", required: "Ya" },
-  { hrisField: "work_email", lmsField: "Email kerja", sample: "rina@example.com", required: "Ya" },
-  { hrisField: "department_code", lmsField: "Kode departemen", sample: "OPS", required: "Ya" },
-  { hrisField: "job_title", lmsField: "Jabatan", sample: "Analis Operasional", required: "Tidak" },
-];
 
 export default function SuperadminHrisIntegrationPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const copy = translations[locale];
   const [activeTab, setActiveTab] = useState<"sync" | "apiConfig" | "log" | "fieldMapping">("sync");
   const [notice, setNotice] = useState("");
-  const [apiUrl, setApiUrl] = useState("https://hris.contoh.id/api");
-  const [apiKey, setApiKey] = useState("hris_live_9f2c4b81d6");
-  const [timezone, setTimezone] = useState("WIB (UTC+7)");
-  const [schedule, setSchedule] = useState("Setiap hari pukul 02.00");
-  const [autoSync, setAutoSync] = useState(true);
+  const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
+
+  const [apiUrl, setApiUrl] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const [timezone, setTimezone] = useState("Asia/Jakarta");
+  const [schedule, setSchedule] = useState("02:00");
+  const [autoSync, setAutoSync] = useState(false);
   const [showApiKey, setShowApiKey] = useState(false);
+
   const [logTypeFilter, setLogTypeFilter] = useState("");
   const [logStatusFilter, setLogStatusFilter] = useState("");
+  const [syncLogs, setSyncLogs] = useState<SyncLogRow[]>([]);
+  const [fieldMappings, setFieldMappings] = useState<FieldMappingRow[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  const filteredLog = logData.filter(
-    (item) =>
-      (!logTypeFilter || item.method === logTypeFilter) &&
-      (!logStatusFilter || item.status === logStatusFilter),
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [syncRecordsJson, setSyncRecordsJson] = useState(
+    JSON.stringify(
+      [
+        {
+          employee_id: "HRIS-SYNC-001",
+          employee_number: "EMP-SYNC-001",
+          full_name: "Sample Employee",
+          work_email: "sample.sync@lms.local",
+          department_id: "DEPT-HR",
+          department_name: "Sumber Daya Manusia",
+          position_id: "POS-HR-MGR",
+          position_name: "HR Manager",
+          manager_id: "HRIS-0001",
+          employment_status: "active",
+          join_date: "2024-06-01",
+          work_location: "Head Office",
+        },
+      ],
+      null,
+      2
+    )
   );
 
-  const logMethodOptions = [...new Set(logData.map((item) => item.method))];
-  const logStatusOptions = [...new Set(logData.map((item) => item.status))];
+  const [mappingModal, setMappingModal] = useState<{
+    id?: string;
+    hris_field: string;
+    lms_entity: string;
+    lms_field: string;
+    is_required: boolean;
+    transform_rule: string;
+  } | null>(null);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [logsRes, mappingsRes, settingsRes] = await Promise.all([
+        reportService.getHrisSyncLogs(),
+        reportService.getFieldMappings(),
+        systemService.getSettings().catch(() => ({ data: [] })),
+      ]);
+      setSyncLogs(logsRes?.data ?? []);
+      setFieldMappings(mappingsRes?.data ?? []);
+
+      const settingsMap = new Map<string, string>();
+      for (const s of settingsRes?.data ?? []) {
+        settingsMap.set(s.key, s.value);
+      }
+      if (settingsMap.has("hris_api_url")) setApiUrl(settingsMap.get("hris_api_url") || "");
+      if (settingsMap.has("hris_api_key")) setApiKey(settingsMap.get("hris_api_key") || "");
+      if (settingsMap.has("hris_timezone")) setTimezone(settingsMap.get("hris_timezone") || "Asia/Jakarta");
+      if (settingsMap.has("hris_schedule")) setSchedule(settingsMap.get("hris_schedule") || "02:00");
+      if (settingsMap.has("hris_auto_sync")) setAutoSync(settingsMap.get("hris_auto_sync") === "true");
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.loadFailed));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSyncSubmit = async () => {
+    let records;
+    try {
+      records = JSON.parse(syncRecordsJson);
+      if (!Array.isArray(records) || records.length === 0) throw new Error("empty");
+    } catch {
+      setNoticeType("warning");
+      setNotice(copy.invalidJson);
+      return;
+    }
+    try {
+      setLoading(true);
+      await reportService.triggerHrisSync({
+        records,
+        trigger_type: "manual",
+        reconcile: false,
+      });
+      setSyncModalOpen(false);
+      setNoticeType("success");
+      setNotice(copy.syncTriggered);
+      const res = await reportService.getHrisSyncLogs();
+      setSyncLogs(res?.data ?? []);
+      // Job diproses worker secara asinkron (±1-4 dtk) — muat ulang log lagi setelah jeda
+      setTimeout(() => {
+        reportService
+          .getHrisSyncLogs()
+          .then((res2) => setSyncLogs(res2?.data ?? []))
+          .catch(() => {});
+      }, 4500);
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.syncFailed));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveApiConfig = async () => {
+    try {
+      setLoading(true);
+      await Promise.all([
+        systemService.updateSetting("hris_api_url", apiUrl),
+        systemService.updateSetting("hris_api_key", apiKey),
+        systemService.updateSetting("hris_timezone", timezone || "Asia/Jakarta"),
+        systemService.updateSetting("hris_schedule", schedule || "02:00"),
+        systemService.updateSetting("hris_auto_sync", autoSync ? "true" : "false"),
+      ]);
+      setNoticeType("success");
+      setNotice(copy.saveSuccess);
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.saveFailed));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveMapping = async () => {
+    if (!mappingModal) return;
+    try {
+      const payload = {
+        hris_field: mappingModal.hris_field,
+        lms_entity: mappingModal.lms_entity,
+        lms_field: mappingModal.lms_field,
+        is_required: mappingModal.is_required,
+        transform_rule: mappingModal.transform_rule || null,
+      };
+      if (mappingModal.id) {
+        await reportService.updateFieldMapping(mappingModal.id, payload);
+      } else {
+        await reportService.createFieldMapping(payload);
+      }
+      setMappingModal(null);
+      setNoticeType("success");
+      setNotice(copy.saveSuccess);
+      const res = await reportService.getFieldMappings();
+      setFieldMappings(res?.data ?? []);
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.saveFailed));
+    }
+  };
+
+  const handleDeleteMapping = async (id: string) => {
+    try {
+      await reportService.deleteFieldMapping(id);
+      setNoticeType("success");
+      setNotice(copy.deleted);
+      setFieldMappings((prev) => prev.filter((m) => m.id !== id));
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.saveFailed));
+    }
+  };
+
+  const formatDate = (val?: string) =>
+    val ? new Date(val).toLocaleString(locale === "id" ? "id-ID" : "en-GB") : "—";
+
+  const errorLogs = syncLogs.filter((l) => (l.failed_records ?? 0) > 0 || l.status === "failed");
+
+  const logMethodOptions = [...new Set(syncLogs.map((item) => item.trigger_type || "manual"))];
+  const logStatusOptions = [...new Set(syncLogs.map((item) => item.status || "unknown"))];
+
+  const filteredLog = syncLogs.filter((item) => {
+    const typeVal = item.trigger_type || "manual";
+    const statusVal = item.status || "unknown";
+    return (!logTypeFilter || typeVal === logTypeFilter) && (!logStatusFilter || statusVal === logStatusFilter);
+  });
+
+  const latest = syncLogs[0];
 
   return (
     <SuperadminShell
@@ -237,25 +452,21 @@ export default function SuperadminHrisIntegrationPage() {
 
         {/* Tabs */}
         <div className="border-b border-border-default">
-          <nav aria-label="Tabs" className="flex gap-8">
+          <nav aria-label="Tabs" className="flex gap-8 overflow-x-auto">
             {(["sync", "apiConfig", "log", "fieldMapping"] as const).map((tab) => {
-              const isActive = activeTab === tab;
+              const active = activeTab === tab;
               return (
                 <button
                   key={tab}
-                  onClick={() => {
-                    setActiveTab(tab);
-                    setNotice("");
-                  }}
-                  className={`relative pb-3 text-sm font-medium transition-colors ${
-                    isActive ? "text-text-primary" : "text-text-secondary hover:text-text-primary"
-                  }`}
                   type="button"
+                  onClick={() => setActiveTab(tab)}
+                  className={`whitespace-nowrap border-b-2 pb-3 text-sm font-medium transition-colors ${
+                    active
+                      ? "border-brand-navy text-brand-navy"
+                      : "border-transparent text-text-secondary hover:text-text-primary"
+                  }`}
                 >
                   {copy.tabs[tab]}
-                  {isActive && (
-                    <span aria-hidden="true" className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand-navy" />
-                  )}
                 </button>
               );
             })}
@@ -265,105 +476,143 @@ export default function SuperadminHrisIntegrationPage() {
         {/* Tab 1: Sinkronisasi */}
         {activeTab === "sync" && (
           <div className="space-y-6">
-            {/* Kartu status sinkronisasi */}
-            <div className="flex flex-col gap-4 border border-border-default px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-                <span className="font-semibold text-text-primary">
-                  {copy.lastSync}: {copy.statuses.success}
-                </span>
-                <span className="text-text-secondary">02 Des 2026 06:00</span>
-                <span className="text-text-secondary">{copy.dataCount(98)}</span>
+            <div className="flex flex-wrap items-center justify-between gap-4 border border-border-default p-5">
+              <div>
+                <p className="text-base font-semibold text-text-primary">
+                  {copy.lastSync}:{" "}
+                  {latest
+                    ? (latest.status === "completed" || latest.status === "success") && (latest.failed_records ?? 0) === 0
+                      ? copy.statuses.success
+                      : latest.status === "started"
+                        ? copy.statuses.started
+                        : copy.statuses.partial
+                    : copy.statuses.none}
+                </p>
+                {latest && (
+                  <p className="mt-1 flex flex-wrap gap-4 text-sm text-text-secondary">
+                    <span>{formatDate(latest.started_at || latest.created_at)}</span>
+                    <span>{copy.dataCount(latest.total_records ?? 0)}</span>
+                  </p>
+                )}
               </div>
               <button
                 type="button"
-                onClick={() => setNotice(copy.notice(copy.syncNow))}
-                className="rounded-sm bg-brand-navy px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors"
+                disabled={loading}
+                onClick={() => setSyncModalOpen(true)}
+                className="rounded-sm bg-brand-navy px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors disabled:opacity-50"
               >
                 {copy.syncNow}
               </button>
             </div>
 
-            {/* Riwayat sinkronisasi */}
-            <div className="overflow-x-auto border-y border-border-default">
-              <table className="w-full min-w-[850px] table-fixed border-collapse text-left text-sm">
-                <colgroup>
-                  <col className="w-[20%]" />
-                  <col className="w-[14%]" />
-                  <col className="w-[13%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[13%]" />
-                  <col className="w-[15%]" />
-                  <col className="w-[14%]" />
-                </colgroup>
-                <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
-                  <tr>
-                    <th className="p-3.5">{copy.table.time}</th>
-                    <th className="p-3.5">{copy.table.type}</th>
-                    <th className="p-3.5">{copy.table.processed}</th>
-                    <th className="p-3.5">{copy.table.failed}</th>
-                    <th className="p-3.5">{copy.table.skipped}</th>
-                    <th className="p-3.5">{copy.table.duration}</th>
-                    <th className="p-3.5">{copy.table.status}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-default">
-                  {syncHistoryData.map((item) => (
-                    <tr key={item.time} className="hover:bg-surface-selected/50">
-                      <td className="p-3.5 text-text-primary">{item.time}</td>
-                      <td className="p-3.5 text-text-secondary">
-                        {item.type === "Terjadwal" ? copy.types.scheduled : copy.types.manual}
-                      </td>
-                      <td className="p-3.5 text-text-secondary">{item.processed}</td>
-                      <td className="p-3.5 text-text-secondary">{item.failed}</td>
-                      <td className="p-3.5 text-text-secondary">{item.skipped}</td>
-                      <td className="p-3.5 text-text-secondary">{item.duration}</td>
-                      <td className="p-3.5">
-                        <span
-                          className={`inline-flex rounded-sm px-2.5 py-0.5 text-xs font-medium ${
-                            item.status === "Berhasil"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-red-50 text-red-600"
-                          }`}
-                        >
-                          {item.status === "Berhasil"
-                            ? copy.statuses.success
-                            : copy.statuses.partial}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Detail kesalahan */}
-            <div className="border border-border-default p-5">
-              <h2 className="text-base font-semibold text-text-primary">{copy.errorDetail}</h2>
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[600px] table-fixed border-collapse text-left text-sm">
+            {syncLogs.length === 0 ? (
+              <EmptyState message={copy.emptyLogs} />
+            ) : (
+              <div className="overflow-x-auto border-y border-border-default">
+                <table className="w-full min-w-[850px] table-fixed border-collapse text-left text-sm">
                   <colgroup>
-                    <col className="w-[24%]" />
-                    <col className="w-[28%]" />
-                    <col className="w-[48%]" />
+                    <col className="w-[22%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[11%]" />
+                    <col className="w-[13%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[14%]" />
                   </colgroup>
                   <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
                     <tr>
-                      <th className="p-3.5">{copy.errorTable.employeeId}</th>
-                      <th className="p-3.5">{copy.errorTable.field}</th>
-                      <th className="p-3.5">{copy.errorTable.message}</th>
+                      <th className="p-3.5">{copy.table.time}</th>
+                      <th className="p-3.5">{copy.table.type}</th>
+                      <th className="p-3.5">{copy.table.processed}</th>
+                      <th className="p-3.5">{copy.table.failed}</th>
+                      <th className="p-3.5">{copy.table.skipped}</th>
+                      <th className="p-3.5">{copy.table.duration}</th>
+                      <th className="p-3.5">{copy.table.status}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-default">
-                    {errorDetailsData.map((item) => (
-                      <tr key={item.employeeId} className="hover:bg-surface-selected/50">
-                        <td className="p-3.5 text-text-primary">{item.employeeId}</td>
-                        <td className="p-3.5 text-text-secondary">{item.field}</td>
-                        <td className="p-3.5 text-text-secondary">{item.message}</td>
-                      </tr>
-                    ))}
+                    {syncLogs.map((item) => {
+                      const typeStr = item.trigger_type || "manual";
+                      const durationSec =
+                        item.started_at && item.finished_at
+                          ? Math.max(
+                              0,
+                              Math.round(
+                                (new Date(item.finished_at).getTime() -
+                                  new Date(item.started_at).getTime()) /
+                                  1000
+                              )
+                            )
+                          : 0;
+                      return (
+                        <tr key={item.id} className="hover:bg-surface-selected/50">
+                          <td className="p-3.5 text-text-primary">
+                            {formatDate(item.started_at || item.created_at)}
+                          </td>
+                          <td className="p-3.5 text-text-secondary">
+                            {copy.types[typeStr as keyof typeof copy.types] ?? typeStr}
+                          </td>
+                          <td className="p-3.5 text-text-secondary">{item.total_records ?? 0}</td>
+                          <td className="p-3.5 text-text-secondary">{item.failed_records ?? 0}</td>
+                          <td className="p-3.5 text-text-secondary">{item.skipped_records ?? 0}</td>
+                          <td className="p-3.5 text-text-secondary">{durationSec}s</td>
+                          <td className="p-3.5">
+                            <span
+                              className={`inline-flex rounded-sm px-2.5 py-0.5 text-xs font-medium ${
+                                (item.status === "completed" || item.status === "success") && (item.failed_records ?? 0) === 0
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : item.status === "started"
+                                    ? "bg-amber-50 text-amber-700"
+                                    : "bg-red-50 text-red-600"
+                              }`}
+                            >
+                              {(item.status === "completed" || item.status === "success") && (item.failed_records ?? 0) === 0
+                                ? copy.statuses.success
+                                : item.status === "started"
+                                  ? copy.statuses.started
+                                  : copy.statuses.partial}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
+            )}
+
+            <div className="border border-border-default p-5">
+              <h2 className="text-base font-semibold text-text-primary">{copy.errorDetail}</h2>
+              {errorLogs.length === 0 ? (
+                <p className="mt-3 text-sm text-text-secondary">{copy.emptyErrors}</p>
+              ) : (
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full min-w-[600px] table-fixed border-collapse text-left text-sm">
+                    <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
+                      <tr>
+                        <th className="p-3.5">{copy.errorTable.time}</th>
+                        <th className="p-3.5">{copy.errorTable.status}</th>
+                        <th className="p-3.5">{copy.errorTable.message}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-default">
+                      {errorLogs.map((item) => (
+                        <tr key={item.id}>
+                          <td className="p-3.5 text-text-primary">
+                            {formatDate(item.started_at || item.created_at)}
+                          </td>
+                          <td className="p-3.5 text-red-600">{item.status}</td>
+                          <td className="p-3.5 text-text-secondary">
+                            {typeof item.error_details === "string"
+                              ? item.error_details
+                              : JSON.stringify(item.error_details ?? {})}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -404,11 +653,7 @@ export default function SuperadminHrisIntegrationPage() {
                     onClick={() => setShowApiKey((value) => !value)}
                     className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-text-secondary hover:text-text-primary"
                   >
-                    {showApiKey ? (
-                      <EyeOff aria-hidden="true" className="size-4" />
-                    ) : (
-                      <Eye aria-hidden="true" className="size-4" />
-                    )}
+                    {showApiKey ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
                 </div>
               </div>
@@ -452,7 +697,6 @@ export default function SuperadminHrisIntegrationPage() {
                 }`}
               >
                 <span
-                  aria-hidden="true"
                   className={`inline-block size-4 transform rounded-full bg-white transition-transform ${
                     autoSync ? "translate-x-6" : "translate-x-1"
                   }`}
@@ -461,23 +705,15 @@ export default function SuperadminHrisIntegrationPage() {
               <span className="text-sm text-text-primary">{copy.form.autoSync}</span>
             </div>
 
-            <div className="mt-6 border-t border-border-default pt-5">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <button
-                  type="button"
-                  onClick={() => setNotice(copy.notice(copy.form.testConnection))}
-                  className="rounded-sm border border-border-default bg-white px-5 py-2.5 text-sm font-medium text-text-primary hover:bg-surface-selected transition-colors"
-                >
-                  {copy.form.testConnection}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setNotice(copy.notice(copy.form.save))}
-                  className="rounded-sm bg-brand-navy px-6 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors"
-                >
-                  {copy.form.save}
-                </button>
-              </div>
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleSaveApiConfig}
+                className="rounded-sm bg-brand-navy px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar disabled:opacity-50"
+              >
+                {copy.form.save}
+              </button>
             </div>
           </div>
         )}
@@ -485,8 +721,8 @@ export default function SuperadminHrisIntegrationPage() {
         {/* Tab 3: Log */}
         {activeTab === "log" && (
           <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="relative w-full sm:w-64">
+            <div className="flex flex-wrap gap-3">
+              <div className="relative w-full sm:w-56">
                 <select
                   aria-label={copy.logFilters.allTypes}
                   value={logTypeFilter}
@@ -500,10 +736,10 @@ export default function SuperadminHrisIntegrationPage() {
                     </option>
                   ))}
                 </select>
-                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
+                <ChevronDown className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
 
-              <div className="relative w-full sm:w-64">
+              <div className="relative w-full sm:w-56">
                 <select
                   aria-label={copy.logFilters.allStatuses}
                   value={logStatusFilter}
@@ -517,13 +753,27 @@ export default function SuperadminHrisIntegrationPage() {
                     </option>
                   ))}
                 </select>
-                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
+                <ChevronDown className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
 
               <FilterTrigger
                 fields={[
-                  { key: "type", label: copy.logFilters.allTypes, onChange: setLogTypeFilter, options: logMethodOptions, placeholder: copy.logFilters.allTypes, value: logTypeFilter },
-                  { key: "status", label: copy.logFilters.allStatuses, onChange: setLogStatusFilter, options: logStatusOptions, placeholder: copy.logFilters.allStatuses, value: logStatusFilter },
+                  {
+                    key: "type",
+                    label: copy.logFilters.allTypes,
+                    onChange: setLogTypeFilter,
+                    options: logMethodOptions,
+                    placeholder: copy.logFilters.allTypes,
+                    value: logTypeFilter,
+                  },
+                  {
+                    key: "status",
+                    label: copy.logFilters.allStatuses,
+                    onChange: setLogStatusFilter,
+                    options: logStatusOptions,
+                    placeholder: copy.logFilters.allStatuses,
+                    value: logStatusFilter,
+                  },
                 ]}
                 onReset={() => {
                   setLogTypeFilter("");
@@ -532,56 +782,54 @@ export default function SuperadminHrisIntegrationPage() {
               />
             </div>
 
-            <div className="overflow-x-auto border-y border-border-default">
-              <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
-                <colgroup>
-                  <col className="w-[26%]" />
-                  <col className="w-[24%]" />
-                  <col className="w-[12%]" />
-                  <col className="w-[14%]" />
-                  <col className="w-[12%]" />
-                  <col className="w-[12%]" />
-                </colgroup>
-                <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
-                  <tr>
-                    <th className="p-3.5">{copy.logTable.time}</th>
-                    <th className="p-3.5">{copy.logTable.endpoint}</th>
-                    <th className="p-3.5">{copy.logTable.method}</th>
-                    <th className="p-3.5">{copy.logTable.responseCode}</th>
-                    <th className="p-3.5">{copy.logTable.duration}</th>
-                    <th className="p-3.5">{copy.logTable.status}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-default">
-                  {filteredLog.map((item) => (
-                    <tr key={`${item.time}-${item.endpoint}`} className="hover:bg-surface-selected/50">
-                      <td className="p-3.5 text-text-primary">{item.time}</td>
-                      <td className="p-3.5 font-mono text-xs text-text-secondary">{item.endpoint}</td>
-                      <td className="p-3.5 font-semibold text-text-secondary">{item.method}</td>
-                      <td className="p-3.5 text-text-secondary">{item.code}</td>
-                      <td className="p-3.5 text-text-secondary">{item.duration}</td>
-                      <td className="p-3.5">
-                        <span
-                          className={`inline-flex rounded-sm px-2.5 py-0.5 text-xs font-medium ${
-                            item.status === "Berhasil"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : item.status === "Gagal"
-                              ? "bg-red-50 text-red-600"
-                              : "bg-emerald-50 text-emerald-700"
-                          }`}
-                        >
-                          {item.status === "Berhasil"
-                            ? copy.logStatuses.success
-                            : item.status === "Gagal"
-                            ? copy.logStatuses.failed
-                            : copy.logStatuses.accepted}
-                        </span>
-                      </td>
+            {filteredLog.length === 0 ? (
+              <EmptyState message={copy.emptyLogs} />
+            ) : (
+              <div className="overflow-x-auto border-y border-border-default">
+                <table className="w-full min-w-[800px] table-fixed border-collapse text-left text-sm">
+                  <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
+                    <tr>
+                      <th className="p-3.5">{copy.logTable.time}</th>
+                      <th className="p-3.5">{copy.logTable.type}</th>
+                      <th className="p-3.5">{copy.logTable.processed}</th>
+                      <th className="p-3.5">{copy.logTable.failed}</th>
+                      <th className="p-3.5">{copy.logTable.triggeredBy}</th>
+                      <th className="p-3.5">{copy.logTable.status}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-border-default">
+                    {filteredLog.map((item) => (
+                      <tr key={item.id} className="hover:bg-surface-selected/50">
+                        <td className="p-3.5 text-text-primary">
+                          {formatDate(item.started_at || item.created_at)}
+                        </td>
+                        <td className="p-3.5 text-text-secondary">{item.trigger_type || "manual"}</td>
+                        <td className="p-3.5 text-text-secondary">{item.total_records ?? 0}</td>
+                        <td className="p-3.5 text-text-secondary">{item.failed_records ?? 0}</td>
+                        <td className="p-3.5 text-text-secondary">{item.triggered_by?.email || "—"}</td>
+                        <td className="p-3.5">
+                          <span
+                            className={`inline-flex rounded-sm px-2.5 py-0.5 text-xs font-medium ${
+                              (item.status === "completed" || item.status === "success") && (item.failed_records ?? 0) === 0
+                                ? "bg-emerald-50 text-emerald-700"
+                                : item.status === "started"
+                                  ? "bg-amber-50 text-amber-700"
+                                  : "bg-red-50 text-red-600"
+                            }`}
+                          >
+                            {(item.status === "completed" || item.status === "success") && (item.failed_records ?? 0) === 0
+                              ? copy.statuses.success
+                              : item.status === "started"
+                                ? copy.statuses.started
+                                : copy.statuses.partial}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
 
@@ -591,66 +839,163 @@ export default function SuperadminHrisIntegrationPage() {
             <div>
               <button
                 type="button"
-                onClick={() => setNotice(copy.notice(copy.addMapping))}
+                onClick={() =>
+                  setMappingModal({
+                    hris_field: "",
+                    lms_entity: "employee",
+                    lms_field: "",
+                    is_required: false,
+                    transform_rule: "",
+                  })
+                }
                 className="rounded-sm bg-brand-navy px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors"
               >
                 {copy.addMapping}
               </button>
             </div>
 
-            <div className="overflow-x-auto border-y border-border-default">
-              <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
-                <colgroup>
-                  <col className="w-[26%]" />
-                  <col className="w-[26%]" />
-                  <col className="w-[24%]" />
-                  <col className="w-[12%]" />
-                  <col className="w-[12%]" />
-                </colgroup>
-                <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
-                  <tr>
-                    <th className="p-3.5">{copy.mappingTable.hrisField}</th>
-                    <th className="p-3.5">{copy.mappingTable.lmsField}</th>
-                    <th className="p-3.5">{copy.mappingTable.sampleValue}</th>
-                    <th className="p-3.5">{copy.mappingTable.required}</th>
-                    <th className="p-3.5">{copy.mappingTable.action}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-default">
-                  {fieldMappingData.map((item) => (
-                    <tr key={item.hrisField} className="hover:bg-surface-selected/50">
-                      <td className="p-3.5 font-semibold text-text-primary">{item.hrisField}</td>
-                      <td className="p-3.5 text-text-secondary">{item.lmsField}</td>
-                      <td className="p-3.5 text-text-secondary">{item.sample}</td>
-                      <td className="p-3.5 text-text-secondary">{item.required}</td>
-                      <td className="p-3.5">
-                        <button
-                          type="button"
-                          onClick={() => setNotice(copy.notice(copy.edit))}
-                          className="text-action-link hover:underline"
-                        >
-                          {copy.edit}
-                        </button>
-                      </td>
+            {fieldMappings.length === 0 ? (
+              <EmptyState message={copy.emptyMappings} />
+            ) : (
+              <div className="overflow-x-auto border-y border-border-default">
+                <table className="w-full min-w-[850px] table-fixed border-collapse text-left text-sm">
+                  <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
+                    <tr>
+                      <th className="p-3.5">{copy.mappingTable.hrisField}</th>
+                      <th className="p-3.5">{copy.mappingTable.lmsEntity}</th>
+                      <th className="p-3.5">{copy.mappingTable.lmsField}</th>
+                      <th className="p-3.5">{copy.mappingTable.transform}</th>
+                      <th className="p-3.5">{copy.mappingTable.required}</th>
+                      <th className="p-3.5">{copy.mappingTable.action}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border-default">
+                    {fieldMappings.map((item) => (
+                      <tr key={item.id} className="hover:bg-surface-selected/50">
+                        <td className="p-3.5 font-semibold text-text-primary">{item.hris_field}</td>
+                        <td className="p-3.5 text-text-secondary">{item.lms_entity}</td>
+                        <td className="p-3.5 text-text-secondary">{item.lms_field}</td>
+                        <td className="p-3.5 text-text-secondary">{item.transform_rule || "—"}</td>
+                        <td className="p-3.5 text-text-secondary">{item.is_required ? copy.yes : copy.no}</td>
+                        <td className="p-3.5 space-x-3">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setMappingModal({
+                                id: item.id,
+                                hris_field: item.hris_field,
+                                lms_entity: item.lms_entity,
+                                lms_field: item.lms_field,
+                                is_required: !!item.is_required,
+                                transform_rule: item.transform_rule || "",
+                              })
+                            }
+                            className="text-action-link hover:underline"
+                          >
+                            {copy.edit}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteMapping(item.id)}
+                            className="text-red-600 hover:underline"
+                          >
+                            {copy.delete}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {syncModalOpen && (
+          <ModalForm
+            title={copy.syncModalTitle}
+            isOpen={syncModalOpen}
+            onClose={() => setSyncModalOpen(false)}
+            onSubmit={handleSyncSubmit}
+          >
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">
+                {copy.syncPayloadLabel}
+              </label>
+              <textarea
+                rows={8}
+                value={syncRecordsJson}
+                onChange={(e) => setSyncRecordsJson(e.target.value)}
+                className="w-full rounded-sm border border-border-default p-3 font-mono text-xs outline-none focus:border-brand-navy"
+              />
+              <p className="mt-2 text-xs leading-5 text-text-secondary">{copy.syncPayloadHint}</p>
             </div>
-          </div>
+          </ModalForm>
         )}
 
-        {/* Tab lainnya */}
-        {activeTab !== "sync" &&
-          activeTab !== "apiConfig" &&
-          activeTab !== "log" &&
-          activeTab !== "fieldMapping" && (
-          <div className="border border-border-default p-8 text-center text-sm text-text-secondary">
-            Tab {copy.tabs[activeTab]} siap dikonfigurasi.
-          </div>
+        {mappingModal && (
+          <ModalForm
+            title={mappingModal.id ? copy.editMapping : copy.addMapping}
+            isOpen={!!mappingModal}
+            onClose={() => setMappingModal(null)}
+            onSubmit={handleSaveMapping}
+          >
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">
+                {copy.mappingTable.hrisField}
+              </label>
+              <input
+                type="text"
+                value={mappingModal.hris_field}
+                onChange={(e) => setMappingModal({ ...mappingModal, hris_field: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm outline-none focus:border-brand-navy"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">
+                {copy.mappingTable.lmsEntity}
+              </label>
+              <input
+                type="text"
+                value={mappingModal.lms_entity}
+                onChange={(e) => setMappingModal({ ...mappingModal, lms_entity: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm outline-none focus:border-brand-navy"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">
+                {copy.mappingTable.lmsField}
+              </label>
+              <input
+                type="text"
+                value={mappingModal.lms_field}
+                onChange={(e) => setMappingModal({ ...mappingModal, lms_field: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm outline-none focus:border-brand-navy"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">
+                {copy.mappingTable.transform}
+              </label>
+              <input
+                type="text"
+                value={mappingModal.transform_rule}
+                onChange={(e) => setMappingModal({ ...mappingModal, transform_rule: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm outline-none focus:border-brand-navy"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-sm text-text-primary">
+              <input
+                type="checkbox"
+                checked={mappingModal.is_required}
+                onChange={(e) => setMappingModal({ ...mappingModal, is_required: e.target.checked })}
+              />
+              {copy.mappingTable.required}
+            </label>
+          </ModalForm>
         )}
 
-        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
+        {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

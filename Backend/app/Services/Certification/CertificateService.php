@@ -2,12 +2,14 @@
 
 namespace App\Services\Certification;
 
+use App\Jobs\GenerateCertificate;
 use App\Models\Certificate;
 use App\Models\CertificateTemplate;
 use App\Models\Course;
 use App\Models\Employee;
 use App\Models\LearningPath;
 use App\Services\Audit\AuditLogger;
+use App\Support\Localized;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -16,8 +18,7 @@ class CertificateService
     public function __construct(
         private CertificatePdfGenerator $pdf,
         private AuditLogger $audit,
-    ) {
-    }
+    ) {}
 
     /**
      * Terbitkan sertifikat: verification_id unik, masa berlaku dari template,
@@ -47,8 +48,13 @@ class CertificateService
         ]);
 
         $title = $course
-            ? (\App\Support\Localized::fromTranslations($course, 'title') ?? $course->code)
+            ? (Localized::fromTranslations($course, 'title') ?? $course->code)
             : ($learningPath?->code ?? 'Learning Path');
+
+        $backgroundPath = null;
+        if ($template->template_storage_key && Storage::disk('local')->exists($template->template_storage_key)) {
+            $backgroundPath = Storage::disk('local')->path($template->template_storage_key);
+        }
 
         $pdf = $this->pdf->render([
             'CERTIFICATE OF COMPLETION',
@@ -57,7 +63,7 @@ class CertificateService
             'Verification ID: '.$verificationId,
             'Issued: '.$issuedAt->format('d F Y'),
             $expiresAt ? 'Valid until: '.$expiresAt->format('d F Y') : 'No expiry date',
-        ]);
+        ], $backgroundPath);
 
         $key = 'certificates/'.$employee->id.'/'.$verificationId.'.pdf';
         Storage::disk('local')->put($key, $pdf);
@@ -100,5 +106,41 @@ class CertificateService
         );
 
         return $certificate;
+    }
+
+    /**
+     * Terbitkan sertifikat otomatis jika template aktif tersedia dan karyawan belum memiliki
+     * sertifikat aktif untuk course atau learning path terkait (FR-CERT).
+     */
+    public function issueIfEligible(
+        Employee $employee,
+        ?Course $course = null,
+        ?LearningPath $learningPath = null,
+    ): void {
+        if (! $course && ! $learningPath) {
+            return;
+        }
+
+        $template = CertificateTemplate::where('is_active', true)->orderBy('created_at')->first();
+        if (! $template) {
+            return;
+        }
+
+        $alreadyActive = Certificate::where('employee_id', $employee->id)
+            ->where('status', 'active')
+            ->when($course, fn ($q) => $q->where('course_id', $course->id))
+            ->when(! $course && $learningPath, fn ($q) => $q->where('learning_path_id', $learningPath->id))
+            ->exists();
+
+        if ($alreadyActive) {
+            return;
+        }
+
+        GenerateCertificate::dispatchSync(
+            $employee->id,
+            $template->id,
+            $course?->id,
+            $learningPath?->id,
+        );
     }
 }

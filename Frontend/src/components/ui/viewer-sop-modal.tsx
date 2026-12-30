@@ -35,6 +35,9 @@ type ViewerSopModalProps = {
   code?: string;
   version?: string;
   effective?: string;
+  fileUrl?: string | null;
+  confirmDisabled?: boolean;
+  onDownload?: () => void;
   onConfirm?: () => void;
   onClose: () => void;
 };
@@ -42,11 +45,14 @@ type ViewerSopModalProps = {
 export function ViewerSopModal({
   title,
   breadcrumb,
-  page = 2,
-  totalPages = 8,
+  page = 1,
+  totalPages = 1,
   code = "SOP-KSL-01",
   version = "1.2",
-  effective = "01 Des 2026",
+  effective = "-",
+  fileUrl,
+  confirmDisabled,
+  onDownload,
   onConfirm,
   onClose,
 }: ViewerSopModalProps) {
@@ -85,7 +91,7 @@ export function ViewerSopModal({
           </button>
           <button
             type="button"
-            onClick={() => onConfirm?.()}
+            onClick={() => (onDownload ? onDownload() : onConfirm?.())}
             className="h-9 rounded-sm bg-brand-navy px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-sidebar"
           >
             {copy.download}
@@ -95,15 +101,23 @@ export function ViewerSopModal({
 
       {/* Body: kanvas dokumen + panel informasi */}
       <div className="flex min-h-0 flex-1">
-        <div className="flex flex-1 items-start justify-center overflow-y-auto bg-[#E5E5E5] p-10">
-          <div className="w-full max-w-[500px] min-h-[700px] bg-white shadow-sm p-12 space-y-4">
-            <div className="h-4 w-40 rounded-sm bg-[#D1D5DB]" />
-            <div className="h-2.5 w-full rounded-sm bg-[#E5E7EB]" />
-            <div className="h-2.5 w-11/12 rounded-sm bg-[#E5E7EB]" />
-            <div className="h-2.5 w-10/12 rounded-sm bg-[#E5E7EB]" />
-            <div className="h-2.5 w-9/12 rounded-sm bg-[#E5E7EB]" />
-            <div className="h-2.5 w-8/12 rounded-sm bg-[#E5E7EB]" />
-          </div>
+        <div className="flex flex-1 items-start justify-center overflow-y-auto bg-[#E5E5E5] p-6">
+          {fileUrl ? (
+            <iframe
+              src={fileUrl}
+              title={title}
+              className="h-full min-h-[700px] w-full max-w-[900px] border border-border-default bg-white shadow-sm"
+            />
+          ) : (
+            <div className="w-full max-w-[500px] min-h-[700px] bg-white shadow-sm p-12 space-y-4">
+              <div className="h-4 w-40 rounded-sm bg-[#D1D5DB]" />
+              <div className="h-2.5 w-full rounded-sm bg-[#E5E7EB]" />
+              <div className="h-2.5 w-11/12 rounded-sm bg-[#E5E7EB]" />
+              <div className="h-2.5 w-10/12 rounded-sm bg-[#E5E7EB]" />
+              <div className="h-2.5 w-9/12 rounded-sm bg-[#E5E7EB]" />
+              <div className="h-2.5 w-8/12 rounded-sm bg-[#E5E7EB]" />
+            </div>
+          )}
         </div>
 
         <aside className="w-80 shrink-0 overflow-y-auto border-l border-border-default bg-white p-6">
@@ -118,8 +132,9 @@ export function ViewerSopModal({
           </dl>
           <button
             type="button"
+            disabled={confirmDisabled}
             onClick={() => onConfirm?.()}
-            className="mt-6 h-9 rounded-sm bg-brand-navy px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-sidebar"
+            className="mt-6 h-9 rounded-sm bg-brand-navy px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-sidebar disabled:opacity-50"
           >
             {copy.confirm}
           </button>

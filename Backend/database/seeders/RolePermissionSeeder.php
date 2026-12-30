@@ -13,7 +13,7 @@ class RolePermissionSeeder extends Seeder
     {
         $roles = [
             ['code' => 'superadmin', 'name' => 'Super Administrator', 'default_scope' => 'global'],
-            ['code' => 'hr', 'name' => 'Human Resources', 'default_scope' => 'department'],
+            ['code' => 'hr', 'name' => 'Human Resources', 'default_scope' => 'global'],
             ['code' => 'manager', 'name' => 'Team Manager', 'default_scope' => 'team'],
             ['code' => 'employee', 'name' => 'Employee', 'default_scope' => 'personal'],
         ];
@@ -35,6 +35,8 @@ class RolePermissionSeeder extends Seeder
             ['code' => 'org.view_positions', 'module' => 'organization', 'description' => 'Melihat daftar posisi'],
             ['code' => 'org.view_employees', 'module' => 'organization', 'description' => 'Melihat data karyawan'],
             ['code' => 'org.manage_employees', 'module' => 'organization', 'description' => 'Mengelola data karyawan'],
+            ['code' => 'org.manage_departments', 'module' => 'organization', 'description' => 'Mengelola departemen'],
+            ['code' => 'org.manage_positions', 'module' => 'organization', 'description' => 'Mengelola jabatan'],
 
             ['code' => 'sop.view', 'module' => 'sop', 'description' => 'Melihat SOP'],
             ['code' => 'sop.acknowledge', 'module' => 'sop', 'description' => 'Mengakui versi SOP'],
@@ -94,6 +96,7 @@ class RolePermissionSeeder extends Seeder
             'hr' => [
                 'auth.login', 'auth.logout', 'auth.view_profile',
                 'org.view_departments', 'org.view_positions', 'org.view_employees', 'org.manage_employees',
+                'org.manage_departments', 'org.manage_positions',
                 'sop.view', 'sop.acknowledge', 'sop.manage',
                 'learning.view_courses', 'learning.view_paths', 'learning.view_assignments', 'learning.manage_assignments',
                 'course.view', 'course.manage', 'learning_path.view', 'learning_path.manage', 'learning_assignment.manage',

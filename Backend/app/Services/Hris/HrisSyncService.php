@@ -7,9 +7,13 @@ use App\Models\Employee;
 use App\Models\EmployeeManager;
 use App\Models\HrisFieldMapping;
 use App\Models\HrisSyncLog;
+use App\Models\Notification;
 use App\Models\Position;
+use App\Models\Role;
 use App\Models\User;
+use App\Models\UserRole;
 use App\Services\Learning\AssignmentEngine;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
@@ -25,9 +29,7 @@ use Throwable;
  */
 class HrisSyncService
 {
-    public function __construct(private AssignmentEngine $assignmentEngine)
-    {
-    }
+    public function __construct(private AssignmentEngine $assignmentEngine) {}
 
     /**
      * @param  array<int, array<string, mixed>>  $records
@@ -92,6 +94,27 @@ class HrisSyncService
             'finished_at' => now(),
         ]);
 
+        if ($failed > 0) {
+            $adminUsers = User::where('is_active', true)
+                ->whereHas('roles', fn ($q) => $q->where('code', 'superadmin'))
+                ->pluck('id');
+
+            foreach ($adminUsers as $adminUserId) {
+                Notification::create([
+                    'user_id' => $adminUserId,
+                    'event_type' => 'hris_sync_exception',
+                    'title_id' => 'Pengecualian Sinkronisasi HRIS',
+                    'title_en' => 'HRIS Synchronization Exception',
+                    'body_id' => "Sinkronisasi HRIS selesai dengan {$failed} record gagal.",
+                    'body_en' => "HRIS synchronization completed with {$failed} failed records.",
+                    'reference_type' => 'hris_sync_log',
+                    'reference_id' => $log->id,
+                    'channel' => 'in_app',
+                    'sent_at' => now(),
+                ]);
+            }
+        }
+
         return $log->fresh();
     }
 
@@ -99,7 +122,7 @@ class HrisSyncService
      * Terapkan hris_field_mappings: hris_field → lms_entity.lms_field.
      *
      * @param  array<string, mixed>  $record
-     * @param  \Illuminate\Support\Collection<int, HrisFieldMapping>  $mappings
+     * @param  Collection<int, HrisFieldMapping>  $mappings
      * @return array<string, mixed>
      */
     private function mapRecord(array $record, $mappings): array
@@ -170,6 +193,17 @@ class HrisSyncService
         }
         $user->is_active = $isActive;
         $user->save();
+
+        // Pastikan setiap akun hasil sinkronisasi memiliki minimal role default 'employee'
+        if (! $user->roles()->exists()) {
+            $employeeRole = Role::where('code', 'employee')->first();
+            if ($employeeRole) {
+                UserRole::updateOrCreate(
+                    ['user_id' => $user->id, 'role_id' => $employeeRole->id],
+                    ['scope_type' => $employeeRole->default_scope ?: 'personal', 'scope_department_id' => null],
+                );
+            }
+        }
 
         $employee = Employee::firstOrNew(['external_hris_id' => $externalId]);
         $isNew = ! $employee->exists;
@@ -309,6 +343,7 @@ class HrisSyncService
         $stale = Employee::query()
             ->when($seenExternalIds !== [], fn ($q) => $q->whereNotIn('external_hris_id', $seenExternalIds))
             ->where('employment_status', '!=', 'inactive')
+            ->whereDoesntHave('user.roles', fn ($q) => $q->where('code', 'superadmin'))
             ->get();
 
         $count = 0;

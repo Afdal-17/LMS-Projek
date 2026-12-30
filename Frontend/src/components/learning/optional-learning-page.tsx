@@ -1,88 +1,88 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { EmployeeShell } from "@/components/layout/employee-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
-import { FilterTrigger } from "@/components/ui/filter-trigger";
 import { Toast } from "@/components/ui/toast";
 import { EmptyState } from "@/components/ui/empty-error-state";
+import { courseService } from "@/lib/courseService";
+import { getApiErrorMessage } from "@/lib/api";
 
-const optionalCourses = {
-  id: [
-    { title: "Komunikasi di Tempat Kerja", category: "communication" },
-    { title: "Manajemen Waktu", category: "productivity" },
-    { title: "Dasar Kepemimpinan", category: "leadership" },
-  ],
-  en: [
-    { title: "Workplace Communication", category: "communication" },
-    { title: "Time Management", category: "productivity" },
-    { title: "Leadership Fundamentals", category: "leadership" },
-  ],
-} as const;
-
-type CourseCategory = "all" | "communication" | "productivity" | "leadership";
+interface OptionalCourse {
+  id: string;
+  code: string;
+  title: string;
+  description?: string;
+}
 
 const translations = {
   id: {
     pageTitle: "Pembelajaran Opsional",
     subtitle: "Pelatihan tambahan untuk pengembangan Anda.",
-    category: "Kategori",
-    allCategories: "Semua kategori",
-    categories: {
-      communication: "Komunikasi",
-      productivity: "Produktivitas",
-      leadership: "Kepemimpinan",
-    },
-    progress: "Progres 0%",
+    search: "Cari kursus...",
+    progress: (pct: number) => `Progres ${pct}%`,
     start: "Mulai",
-    progressLabel: (title: string) => `Progres ${title}: 0%`,
-    unavailable: (title: string) =>
-      `Pembelajaran "${title}" belum terhubung ke layanan LMS.`,
-    closeNotice: "Tutup pemberitahuan",
-    close: "Tutup",
-    empty: "Tidak ada pembelajaran untuk kategori ini.",
+    loading: "Memuat kursus opsional...",
+    empty: "Belum ada pembelajaran opsional yang tersedia.",
+    loadFailed: "Gagal memuat pembelajaran opsional.",
   },
   en: {
     pageTitle: "Optional Learning",
     subtitle: "Additional training for your development.",
-    category: "Category",
-    allCategories: "All categories",
-    categories: {
-      communication: "Communication",
-      productivity: "Productivity",
-      leadership: "Leadership",
-    },
-    progress: "0% complete",
+    search: "Search courses...",
+    progress: (pct: number) => `${pct}% complete`,
     start: "Start",
-    progressLabel: (title: string) => `${title} progress: 0%`,
-    unavailable: (title: string) =>
-      `"${title}" is not connected to the LMS yet.`,
-    closeNotice: "Close notification",
-    close: "Close",
-    empty: "There are no courses in this category.",
+    loading: "Loading optional courses...",
+    empty: "No optional courses available yet.",
+    loadFailed: "Failed to load optional courses.",
   },
 } as const;
 
 export default function OptionalLearningPage() {
+  const router = useRouter();
   const { locale, setLocale } = useEmployeeLocale();
-  const [category, setCategory] = useState<CourseCategory>("all");
+  const [courses, setCourses] = useState<OptionalCourse[]>([]);
+  const [progressMap, setProgressMap] = useState<Map<string, number>>(new Map());
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
   const [actionNotice, setActionNotice] = useState("");
   const copy = translations[locale];
-  const courses = optionalCourses[locale].filter(
-    (course) => category === "all" || course.category === category,
+
+  useEffect(() => {
+    setLoading(true);
+    Promise.all([
+      courseService.getCourses({ status: "published", mandatory: 0, per_page: 50 }),
+      courseService.getMyProgress().catch(() => ({ data: [] })),
+    ])
+      .then(([coursesRes, progRes]) => {
+        setCourses(coursesRes?.data ?? []);
+        const map = new Map<string, number>();
+        for (const p of progRes?.data ?? []) {
+          map.set(p.course_id, Math.round(Number(p.progress_percentage ?? 0)));
+        }
+        setProgressMap(map);
+      })
+      .catch((err) => {
+        setCourses([]);
+        setActionNotice(getApiErrorMessage(err, copy.loadFailed));
+      })
+      .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale]);
+
+  const filtered = courses.filter((c) =>
+    (c.title ?? "").toLowerCase().includes(search.toLowerCase())
   );
 
-  function handleCategoryChange(value: string) {
-    switch (value) {
-      case "communication":
-      case "productivity":
-      case "leadership":
-        setCategory(value);
-        break;
-      default:
-        setCategory("all");
+  const handleStart = async (course: OptionalCourse) => {
+    try {
+      await courseService.startCourseProgress(course.id);
+      router.push(`/learning?course_id=${course.id}`);
+    } catch (err) {
+      setActionNotice(getApiErrorMessage(err, copy.loadFailed));
     }
-  }
+  };
 
   return (
     <EmployeeShell
@@ -96,61 +96,45 @@ export default function OptionalLearningPage() {
     >
       <p className="text-sm leading-5 text-text-secondary">{copy.subtitle}</p>
 
-      <label className="mt-6 inline-flex">
-        <span className="sr-only">{copy.category}</span>
-        <select
-          aria-label={copy.category}
-          className="h-10 min-w-[200px] rounded-md border border-border-default bg-white px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
-          onChange={(event) => handleCategoryChange(event.target.value)}
-          value={category}
-        >
-          <option value="all">{copy.allCategories}</option>
-          <option value="communication">
-            {copy.categories.communication}
-          </option>
-          <option value="productivity">{copy.categories.productivity}</option>
-          <option value="leadership">{copy.categories.leadership}</option>
-        </select>
-      </label>
+      <input
+        type="search"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder={copy.search}
+        className="mt-6 h-10 w-full max-w-xs rounded-md border border-border-default bg-white px-3 text-sm text-text-primary outline-none focus:border-brand-navy"
+      />
 
-      {courses.length > 0 ? (
+      {loading ? (
+        <p className="mt-6 text-sm text-text-secondary">{copy.loading}</p>
+      ) : filtered.length > 0 ? (
         <ul className="mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-          {courses.map((course) => (
-            <li
-              className="min-h-[220px] rounded-md border border-border-default p-6"
-              key={course.category}
-            >
-              <h2 className="text-sm font-semibold leading-5 text-text-primary">
-                {course.title}
-              </h2>
-              <p className="mt-6 text-sm leading-5 text-text-secondary">
-                {copy.progress}
-              </p>
-              <div
-                aria-label={copy.progressLabel(course.title)}
-                aria-valuemax={100}
-                aria-valuemin={0}
-                aria-valuenow={0}
-                className="mt-2 h-1 w-full overflow-hidden rounded-sm bg-[#E5E7EB]"
-                role="progressbar"
-              >
-                <span
-                  aria-hidden="true"
-                  className="block h-full w-0 bg-brand-navy"
-                />
-              </div>
-              <button
-                className="mt-6 h-9 min-w-44 rounded-sm bg-brand-navy px-3 text-left text-sm font-medium text-white hover:bg-brand-sidebar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
-                onClick={() => setActionNotice(copy.unavailable(course.title))}
-                type="button"
-              >
-                {copy.start}
-              </button>
-            </li>
-          ))}
+          {filtered.map((course) => {
+            const pct = progressMap.get(course.id) ?? 0;
+            return (
+              <li className="min-h-[200px] rounded-md border border-border-default p-6" key={course.id}>
+                <p className="text-xs text-text-secondary">{course.code}</p>
+                <h2 className="mt-1 text-sm font-semibold leading-5 text-text-primary">
+                  {course.title}
+                </h2>
+                <p className="mt-5 text-sm leading-5 text-text-secondary">{copy.progress(pct)}</p>
+                <div className="mt-2 h-1 w-full overflow-hidden rounded-sm bg-[#E5E7EB]">
+                  <span className="block h-full bg-brand-navy" style={{ width: `${pct}%` }} />
+                </div>
+                <button
+                  className="mt-6 h-9 min-w-44 rounded-sm bg-brand-navy px-3 text-left text-sm font-medium text-white hover:bg-brand-sidebar"
+                  onClick={() => handleStart(course)}
+                  type="button"
+                >
+                  {copy.start}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       ) : (
-        <EmptyState message={copy.empty} />
+        <div className="mt-6">
+          <EmptyState message={copy.empty} />
+        </div>
       )}
 
       {actionNotice && <Toast message={actionNotice} type="warning" onClose={() => setActionNotice("")} />}

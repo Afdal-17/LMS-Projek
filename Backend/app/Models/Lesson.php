@@ -10,11 +10,16 @@ class Lesson extends Model
     use HasFactory;
 
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = [
+        'id',
         'course_id',
         'sequence_order',
+        'title',
+        'content_type',
+        'duration_seconds',
     ];
 
     protected function casts(): array

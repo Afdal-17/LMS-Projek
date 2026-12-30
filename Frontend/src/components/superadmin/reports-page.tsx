@@ -1,707 +1,297 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
-import { FilterTrigger } from "@/components/ui/filter-trigger";
-import { ChevronDown } from "lucide-react";
-import { ExportPanel } from "@/components/ui/export-panel";
+import { EmptyState } from "@/components/ui/empty-error-state";
 import { Toast } from "@/components/ui/toast";
+import { sopService } from "@/lib/sopService";
+import { assessmentService } from "@/lib/assessmentService";
+import { competencyService } from "@/lib/competencyService";
+import { learningPathService } from "@/lib/learningPathService";
+import { reportService } from "@/lib/reportService";
+import { getApiErrorMessage, triggerBlobDownload } from "@/lib/api";
 
 const translations = {
   id: {
     pageTitle: "Laporan",
-    subtitle: "Unduh laporan penyelesaian, kepatuhan, asesmen, dan kompetensi.",
-    sopSubtitle: "Kepatuhan konfirmasi SOP per departemen.",
-    assessmentSubtitle: "Jumlah dan persentase karyawan yang lulus asesmen wajib.",
-    competencySubtitle: "Kompetensi yang sudah mencapai level wajib per jabatan.",
-    assessmentLabel: "Asesmen",
-    allAssessments: "Semua asesmen",
-    jobLabel: "Jabatan",
-    allJobs: "Semua jabatan",
-    typeFilter: "Jenis Laporan",
-    periodFilter: "Periode",
-    download: "Unduh",
-    tabs: {
-      mandatoryCompletion: "Penyelesaian Wajib",
-      sopCompliance: "Kepatuhan SOP",
-      assessmentPass: "Asesmen Lulus",
-      competencyFulfilled: "Kompetensi Terpenuhi",
-    },
-    table: {
-      name: "Nama laporan",
-      type: "Jenis",
-      created: "Dibuat",
-      format: "Format",
-      action: "Aksi",
-    },
-    sopTable: {
-      name: "Nama laporan",
-      department: "Departemen",
-      confirmed: "Dikonfirmasi",
-      unconfirmed: "Belum konfirmasi",
-      percentage: "Persentase",
-      format: "Format",
-      action: "Aksi",
-    },
-    assessmentTable: {
-      name: "Nama laporan",
-      assessment: "Asesmen",
-      participants: "Peserta",
-      passed: "Lulus",
-      failed: "Tidak lulus",
-      percentage: "Persentase",
-      format: "Format",
-      action: "Aksi",
-    },
-    competencyTable: {
-      name: "Nama laporan",
-      job: "Jabatan",
-      competency: "Kompetensi",
-      fulfilled: "Terpenuhi",
-      unfulfilled: "Belum terpenuhi",
-      percentage: "Persentase",
-      format: "Format",
-      action: "Aksi",
-    },
-    sopPeriods: {
-      "agustus-2026": "Agustus 2026",
-      "juli-2026": "Juli 2026",
-    },
-    notice: (action: string) => `Aksi "${action}" belum terhubung ke backend.`,
+    subtitle: "Ringkasan kepatuhan SOP, hasil asesmen, dan kesiapan kompetensi dengan ekspor CSV/XLSX.",
+    tabs: { completion: "Penyelesaian Wajib", sop: "Kepatuhan SOP", assessment: "Asesmen Lulus", competency: "Kompetensi Terpenuhi" },
+    mandCols: { employee: "Karyawan", learning: "Pembelajaran", status: "Status", due: "Tenggat", completed: "Selesai" },
+    sopCols: { employee: "Karyawan", sop: "SOP", status: "Status", due: "Tenggat" },
+    assessCols: { employee: "Karyawan", assessment: "Asesmen", score: "Skor", result: "Hasil", date: "Tanggal" },
+    compCols: { employee: "Karyawan", required: "Wajib", met: "Terpenuhi", gap: "Gap", readiness: "Kesiapan" },
+    mandStatus: { assigned: "Ditugaskan", in_progress: "Sedang berjalan", completed: "Selesai", overdue: "Terlambat" },
+    exportCsv: "Ekspor CSV",
+    exportXlsx: "Ekspor XLSX",
+    empty: "Belum ada data laporan.",
+    loading: "Memuat laporan...",
+    exportFailed: "Gagal mengekspor laporan.",
+    exportOk: "Laporan berhasil diunduh.",
   },
   en: {
     pageTitle: "Reports",
-    subtitle: "Download completion, compliance, assessment, and competency reports.",
-    sopSubtitle: "SOP confirmation compliance per department.",
-    assessmentSubtitle: "Count and percentage of employees who passed mandatory assessments.",
-    competencySubtitle: "Competencies that have reached the required level per job title.",
-    assessmentLabel: "Assessment",
-    allAssessments: "All assessments",
-    jobLabel: "Job title",
-    allJobs: "All job titles",
-    typeFilter: "Report type",
-    periodFilter: "Period",
-    download: "Download",
-    tabs: {
-      mandatoryCompletion: "Mandatory Completion",
-      sopCompliance: "SOP Compliance",
-      assessmentPass: "Assessment Pass",
-      competencyFulfilled: "Competency Fulfilled",
-    },
-    table: {
-      name: "Report name",
-      type: "Type",
-      created: "Created",
-      format: "Format",
-      action: "Action",
-    },
-    sopTable: {
-      name: "Report name",
-      department: "Department",
-      confirmed: "Confirmed",
-      unconfirmed: "Unconfirmed",
-      percentage: "Percentage",
-      format: "Format",
-      action: "Action",
-    },
-    assessmentTable: {
-      name: "Report name",
-      assessment: "Assessment",
-      participants: "Participants",
-      passed: "Passed",
-      failed: "Failed",
-      percentage: "Percentage",
-      format: "Format",
-      action: "Action",
-    },
-    competencyTable: {
-      name: "Report name",
-      job: "Job title",
-      competency: "Competency",
-      fulfilled: "Fulfilled",
-      unfulfilled: "Unfulfilled",
-      percentage: "Percentage",
-      format: "Format",
-      action: "Action",
-    },
-    sopPeriods: {
-      "agustus-2026": "August 2026",
-      "juli-2026": "July 2026",
-    },
-    notice: (action: string) => `Action "${action}" is not connected to backend yet.`,
+    subtitle: "SOP compliance, assessment outcomes, and competency readiness with CSV/XLSX export.",
+    tabs: { completion: "Mandatory Completion", sop: "SOP Compliance", assessment: "Assessment Passed", competency: "Competencies Met" },
+    mandCols: { employee: "Employee", learning: "Learning", status: "Status", due: "Due", completed: "Completed" },
+    sopCols: { employee: "Employee", sop: "SOP", status: "Status", due: "Due" },
+    assessCols: { employee: "Employee", assessment: "Assessment", score: "Score", result: "Result", date: "Date" },
+    compCols: { employee: "Employee", required: "Required", met: "Met", gap: "Gap", readiness: "Readiness" },
+    mandStatus: { assigned: "Assigned", in_progress: "In progress", completed: "Completed", overdue: "Overdue" },
+    exportCsv: "Export CSV",
+    exportXlsx: "Export XLSX",
+    empty: "No report data available.",
+    loading: "Loading report...",
+    exportFailed: "Failed to export report.",
+    exportOk: "Report downloaded successfully.",
   },
 } as const;
-
-type TabId = "mandatoryCompletion" | "sopCompliance" | "assessmentPass" | "competencyFulfilled";
-
-const reportRows = [
-  { name: "Penyelesaian Pembelajaran Wajib", type: "Penyelesaian", created: "08 Des 2026", period: "Desember 2026", format: "XLSX" },
-  { name: "Kepatuhan SOP Bulanan", type: "Kepatuhan SOP", created: "07 Des 2026", period: "Desember 2026", format: "PDF" },
-  { name: "Hasil Asesmen Karyawan", type: "Asesmen", created: "06 Des 2026", period: "Desember 2026", format: "XLSX" },
-  { name: "Pemetaan Kompetensi Karyawan", type: "Kompetensi", created: "05 Des 2026", period: "Desember 2026", format: "XLSX" },
-  { name: "Ringkasan Pembelajaran Departemen", type: "Penyelesaian", created: "04 Des 2026", period: "Desember 2026", format: "PDF" },
-];
-
-const typeOptions = [...new Set(reportRows.map((row) => row.type))];
-const periodOptions = [...new Set(reportRows.map((row) => row.period))];
-
-const sopReportRows = [
-  { name: "Konfirmasi SOP Operasional", department: "Operasional", confirmed: 96, unconfirmed: 4, percentage: "96%", format: "XLSX" },
-  { name: "Konfirmasi SOP SDM", department: "SDM", confirmed: 38, unconfirmed: 2, percentage: "95%", format: "XLSX" },
-  { name: "Konfirmasi SOP Keuangan", department: "Keuangan", confirmed: 47, unconfirmed: 3, percentage: "94%", format: "XLSX" },
-  { name: "Konfirmasi SOP TI", department: "Teknologi Informasi", confirmed: 45, unconfirmed: 5, percentage: "90%", format: "XLSX" },
-  { name: "Konfirmasi SOP Layanan", department: "Layanan Pelanggan", confirmed: 54, unconfirmed: 6, percentage: "90%", format: "XLSX" },
-];
-
-const assessmentReportRows = [
-  { name: "Kelulusan K3 Dasar", assessment: "K3 Dasar", participants: 100, passed: 94, failed: 6, percentage: "94%", format: "XLSX" },
-  { name: "Kelulusan Keamanan Data", assessment: "Keamanan Data", participants: 80, passed: 72, failed: 8, percentage: "90%", format: "XLSX" },
-  { name: "Kelulusan Etika Kerja", assessment: "Etika Kerja", participants: 60, passed: 57, failed: 3, percentage: "95%", format: "XLSX" },
-  { name: "Kelulusan SOP Layanan", assessment: "SOP Layanan Pelanggan", participants: 50, passed: 44, failed: 6, percentage: "88%", format: "XLSX" },
-  { name: "Kelulusan Orientasi", assessment: "Orientasi Karyawan", participants: 40, passed: 38, failed: 2, percentage: "95%", format: "XLSX" },
-];
-
-const assessmentOptions = [...new Set(assessmentReportRows.map((row) => row.assessment))];
-
-const competencyReportRows = [
-  { name: "Kompetensi Operasional", job: "Operator Produksi", competency: "Keselamatan kerja", fulfilled: 50, unfulfilled: 10, percentage: "83,3%", format: "XLSX" },
-  { name: "Kompetensi Layanan", job: "Staf Layanan", competency: "Penanganan keluhan", fulfilled: 36, unfulfilled: 4, percentage: "90%", format: "XLSX" },
-  { name: "Kompetensi Keuangan", job: "Analis Keuangan", competency: "Analisis anggaran", fulfilled: 27, unfulfilled: 3, percentage: "90%", format: "XLSX" },
-  { name: "Kompetensi TI", job: "Administrator TI", competency: "Keamanan sistem", fulfilled: 18, unfulfilled: 2, percentage: "90%", format: "XLSX" },
-  { name: "Kompetensi Gudang", job: "Staf Gudang", competency: "Pengelolaan stok", fulfilled: 28, unfulfilled: 7, percentage: "80%", format: "XLSX" },
-];
-
-const competencyJobOptions = [...new Set(competencyReportRows.map((row) => row.job))];
-
-type DownloadButtonProps = {
-  label: string;
-  periodPlaceholder: string;
-  periodOptions: string[];
-  onDownload: () => void;
-};
-
-function DownloadButton({ label, periodPlaceholder, periodOptions, onDownload }: DownloadButtonProps) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        className="rounded-sm bg-brand-navy px-6 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar transition-colors"
-      >
-        {label}
-      </button>
-      {open && (
-        <>
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 z-20"
-            onClick={() => setOpen(false)}
-          />
-          <div className="absolute left-0 top-full z-30 mt-2">
-            <ExportPanel
-              onDownload={() => {
-                setOpen(false);
-                onDownload();
-              }}
-              onCancel={() => setOpen(false)}
-              periodOptions={periodOptions}
-              periodPlaceholder={periodPlaceholder}
-            />
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
 
 export default function SuperadminReportsPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const copy = translations[locale];
-  const [activeTab, setActiveTab] = useState<TabId>("mandatoryCompletion");
-  const [typeFilter, setTypeFilter] = useState("");
-  const [periodFilter, setPeriodFilter] = useState("");
-  const [sopPeriod, setSopPeriod] = useState("agustus-2026");
-  const [assessmentFilter, setAssessmentFilter] = useState("");
-  const [assessmentPeriod, setAssessmentPeriod] = useState("agustus-2026");
-  const [competencyJob, setCompetencyJob] = useState("");
-  const [competencyPeriod, setCompetencyPeriod] = useState("agustus-2026");
+  const [activeTab, setActiveTab] = useState<"completion" | "sop" | "assessment" | "competency">("completion");
+  const [selectedReport, setSelectedReport] = useState("overdue-mandatory-learning");
+  const [sopRows, setSopRows] = useState<Array<{ id: string; name: string; code: string; status: string; due: string | null }>>([]);
+  const [assessRows, setAssessRows] = useState<Array<{ id: string; name: string; assessment: string; score: number; result: string; date: string }>>([]);
+  const [compRows, setCompRows] = useState<Array<{ employee_id: string; full_name: string; total_required: number; met_or_exceeded: number; gap: number; readiness_percent: number }>>([]);
+  const [mandRows, setMandRows] = useState<Array<{
+    id: string;
+    employee_id: string;
+    employee?: { id: string; full_name: string } | null;
+    learning_path_id?: string | null;
+    learning_path?: { id: string; title_id?: string; title_en?: string } | null;
+    learningPath?: { id: string; title_id?: string; title_en?: string } | null;
+    status: string;
+    due_at?: string | null;
+    completed_at?: string | null;
+  }>>([]);
+  const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
 
-  const filteredAssessmentRows = assessmentReportRows.filter(
-    (row) => !assessmentFilter || row.assessment === assessmentFilter,
-  );
+  useEffect(() => {
+    setLoading(true);
+    Promise.all([
+      sopService.getComplianceList({ per_page: 50 }).catch(() => ({ data: [] })),
+      assessmentService.getResults({ per_page: 50 }).catch(() => ({ data: [] })),
+      competencyService.getGapSummary().catch(() => ({ data: { employees: [] } })),
+      learningPathService.getLearningAssignments({ is_mandatory: true, per_page: 100 }).catch(() => ({ data: [] })),
+    ])
+      .then(([sRes, aRes, cRes, mRes]) => {
+        setSopRows(sRes?.data ?? []);
+        setAssessRows(aRes?.data ?? []);
+        setCompRows(cRes?.data?.employees ?? []);
+        setMandRows(mRes?.data ?? []);
+      })
+      .finally(() => setLoading(false));
+  }, [locale]);
 
-  const filteredCompetencyRows = competencyReportRows.filter(
-    (row) => !competencyJob || row.job === competencyJob,
-  );
-
-  const rows = reportRows.filter(
-    (row) => (!typeFilter || row.type === typeFilter) && (!periodFilter || row.period === periodFilter),
-  );
+  const handleExport = async (format: "csv" | "xlsx") => {
+    const reportKey = selectedReport;
+    try {
+      const blob = await reportService.exportReport(reportKey, { format });
+      triggerBlobDownload(blob, `${reportKey}.${format}`);
+      setNoticeType("success");
+      setNotice(copy.exportOk);
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.exportFailed));
+    }
+  };
 
   return (
-    <SuperadminShell
-      activePage="reports"
-      locale={locale}
-      onLocaleChange={setLocale}
-      pageTitle={copy.pageTitle}
-    >
+    <SuperadminShell activePage="reports" locale={locale} onLocaleChange={setLocale} pageTitle={copy.pageTitle}>
       <div className="space-y-6">
-        <p className="text-sm leading-5 text-text-secondary">
-          {activeTab === "sopCompliance"
-            ? copy.sopSubtitle
-            : activeTab === "assessmentPass"
-            ? copy.assessmentSubtitle
-            : activeTab === "competencyFulfilled"
-            ? copy.competencySubtitle
-            : copy.subtitle}
-        </p>
-
-        {/* Filter + Unduh di atas tab, sesuai desain */}
-        {activeTab === "sopCompliance" ? (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div>
-              <label
-                className="mb-1.5 block text-xs font-medium text-text-secondary"
-                htmlFor="sop-period"
-              >
-                {copy.periodFilter}
-              </label>
-              <select
-                id="sop-period"
-                value={sopPeriod}
-                onChange={(e) => setSopPeriod(e.target.value)}
-                className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm text-text-secondary outline-none focus:border-brand-navy sm:w-48"
-              >
-                {Object.entries(copy.sopPeriods).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <FilterTrigger
-              fields={[
-                { key: "period", label: copy.periodFilter, onChange: setSopPeriod, options: Object.entries(copy.sopPeriods).map(([value, label]) => ({ value, label })), placeholder: copy.periodFilter, value: sopPeriod },
-              ]}
-              onReset={() => setSopPeriod("agustus-2026")}
-            />
-
-            <DownloadButton
-              label={copy.download}
-              onDownload={() => setNotice(copy.notice(copy.download))}
-              periodOptions={Object.values(copy.sopPeriods)}
-              periodPlaceholder={copy.periodFilter}
-            />
-          </div>
-        ) : activeTab === "assessmentPass" ? (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div>
-              <label
-                className="mb-1.5 block text-xs font-medium text-text-secondary"
-                htmlFor="assessment-filter"
-              >
-                {copy.assessmentLabel}
-              </label>
-              <select
-                id="assessment-filter"
-                value={assessmentFilter}
-                onChange={(e) => setAssessmentFilter(e.target.value)}
-                className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm text-text-secondary outline-none focus:border-brand-navy sm:w-64"
-              >
-                <option value="">{copy.allAssessments}</option>
-                {assessmentOptions.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                className="mb-1.5 block text-xs font-medium text-text-secondary"
-                htmlFor="assessment-period"
-              >
-                {copy.periodFilter}
-              </label>
-              <select
-                id="assessment-period"
-                value={assessmentPeriod}
-                onChange={(e) => setAssessmentPeriod(e.target.value)}
-                className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm text-text-secondary outline-none focus:border-brand-navy sm:w-48"
-              >
-                {Object.entries(copy.sopPeriods).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <FilterTrigger
-              fields={[
-                { key: "assessment", label: copy.assessmentLabel, onChange: setAssessmentFilter, options: assessmentOptions, placeholder: copy.allAssessments, value: assessmentFilter },
-                { key: "period", label: copy.periodFilter, onChange: setAssessmentPeriod, options: Object.entries(copy.sopPeriods).map(([value, label]) => ({ value, label })), placeholder: copy.periodFilter, value: assessmentPeriod },
-              ]}
-              onReset={() => {
-                setAssessmentFilter("");
-                setAssessmentPeriod("agustus-2026");
-              }}
-            />
-
-            <DownloadButton
-              label={copy.download}
-              onDownload={() => setNotice(copy.notice(copy.download))}
-              periodOptions={Object.values(copy.sopPeriods)}
-              periodPlaceholder={copy.periodFilter}
-            />
-          </div>
-        ) : activeTab === "competencyFulfilled" ? (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div>
-              <label
-                className="mb-1.5 block text-xs font-medium text-text-secondary"
-                htmlFor="competency-job"
-              >
-                {copy.jobLabel}
-              </label>
-              <select
-                id="competency-job"
-                value={competencyJob}
-                onChange={(e) => setCompetencyJob(e.target.value)}
-                className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm text-text-secondary outline-none focus:border-brand-navy sm:w-64"
-              >
-                <option value="">{copy.allJobs}</option>
-                {competencyJobOptions.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                className="mb-1.5 block text-xs font-medium text-text-secondary"
-                htmlFor="competency-period"
-              >
-                {copy.periodFilter}
-              </label>
-              <select
-                id="competency-period"
-                value={competencyPeriod}
-                onChange={(e) => setCompetencyPeriod(e.target.value)}
-                className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm text-text-secondary outline-none focus:border-brand-navy sm:w-48"
-              >
-                {Object.entries(copy.sopPeriods).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <FilterTrigger
-              fields={[
-                { key: "job", label: copy.jobLabel, onChange: setCompetencyJob, options: competencyJobOptions, placeholder: copy.allJobs, value: competencyJob },
-                { key: "period", label: copy.periodFilter, onChange: setCompetencyPeriod, options: Object.entries(copy.sopPeriods).map(([value, label]) => ({ value, label })), placeholder: copy.periodFilter, value: competencyPeriod },
-              ]}
-              onReset={() => {
-                setCompetencyJob("");
-                setCompetencyPeriod("agustus-2026");
-              }}
-            />
-
-            <DownloadButton
-              label={copy.download}
-              onDownload={() => setNotice(copy.notice(copy.download))}
-              periodOptions={Object.values(copy.sopPeriods)}
-              periodPlaceholder={copy.periodFilter}
-            />
-          </div>
-        ) : (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:w-64">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-text-secondary">{copy.subtitle}</p>
+          <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label={copy.typeFilter}
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
+              value={selectedReport}
+              onChange={(e) => setSelectedReport(e.target.value)}
+              aria-label="Report type"
+              className="h-9 rounded-sm border border-border-default bg-white px-3 text-xs text-text-primary"
             >
-              <option value="">{copy.typeFilter}</option>
-              {typeOptions.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
+              <option value="company-learning-overview">Company Learning Overview</option>
+              <option value="employee-learning-history">Employee Learning History</option>
+              <option value="department-learning-completion">Department Learning Completion</option>
+              <option value="sop-acknowledgement">SOP Acknowledgement</option>
+              <option value="assessment-results">Assessment Results</option>
+              <option value="practical-evaluation-results">Practical Evaluation Results</option>
+              <option value="competency-gap-analysis">Competency Gap Analysis</option>
+              <option value="certificate-validity">Certificate Validity</option>
+              <option value="overdue-mandatory-learning">Overdue Mandatory Learning</option>
+              <option value="hris-sync-status">HRIS Sync Status</option>
             </select>
-            <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
-          </div>
-
-          <div className="relative w-full sm:w-64">
-            <select
-              aria-label={copy.periodFilter}
-              value={periodFilter}
-              onChange={(e) => setPeriodFilter(e.target.value)}
-              className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
+            <button
+              type="button"
+              onClick={() => handleExport("csv")}
+              className="rounded-sm border border-border-default bg-white px-3.5 py-2 text-xs font-medium text-text-primary hover:bg-surface-selected"
             >
-              <option value="">{copy.periodFilter}</option>
-              {periodOptions.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-            <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
+              {copy.exportCsv}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExport("xlsx")}
+              className="rounded-sm bg-brand-navy px-3.5 py-2 text-xs font-medium text-white hover:bg-brand-sidebar"
+            >
+              {copy.exportXlsx}
+            </button>
           </div>
-
-          <FilterTrigger
-            fields={[
-              { key: "type", label: copy.typeFilter, onChange: setTypeFilter, options: typeOptions, placeholder: copy.typeFilter, value: typeFilter },
-              { key: "period", label: copy.periodFilter, onChange: setPeriodFilter, options: periodOptions, placeholder: copy.periodFilter, value: periodFilter },
-            ]}
-            onReset={() => {
-              setTypeFilter("");
-              setPeriodFilter("");
-            }}
-          />
-
-          <DownloadButton
-            label={copy.download}
-            onDownload={() => setNotice(copy.notice(copy.download))}
-            periodOptions={periodOptions}
-            periodPlaceholder={copy.periodFilter}
-          />
         </div>
-        )}
 
-        {/* Tabs */}
         <div className="border-b border-border-default">
-          <nav aria-label="Tabs" className="flex gap-8">
-            {(Object.keys(copy.tabs) as TabId[]).map((tab) => {
-              const isActive = activeTab === tab;
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => {
-                    setActiveTab(tab);
-                    setNotice("");
-                  }}
-                  className={`relative whitespace-nowrap pb-3 text-sm font-medium transition-colors ${
-                    isActive ? "text-text-primary" : "text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  {copy.tabs[tab]}
-                  {isActive && (
-                    <span aria-hidden="true" className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand-navy" />
-                  )}
-                </button>
-              );
-            })}
+          <nav className="flex gap-8">
+            {(["completion", "sop", "assessment", "competency"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setActiveTab(tab)}
+                className={`border-b-2 pb-3 text-sm font-medium ${
+                  activeTab === tab ? "border-brand-navy text-brand-navy" : "border-transparent text-text-secondary"
+                }`}
+              >
+                {copy.tabs[tab]}
+              </button>
+            ))}
           </nav>
         </div>
 
-        {/* Tabel khusus tab Kepatuhan SOP */}
-        {activeTab === "sopCompliance" ? (
-          <div className="overflow-x-auto border-y border-border-default">
-            <table className="w-full min-w-[950px] table-fixed border-collapse text-left text-sm">
-              <colgroup>
-                <col className="w-[24%]" />
-                <col className="w-[18%]" />
-                <col className="w-[13%]" />
-                <col className="w-[15%]" />
-                <col className="w-[13%]" />
-                <col className="w-[9%]" />
-                <col className="w-[8%]" />
-              </colgroup>
-              <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
-                <tr>
-                  <th className="p-3.5">{copy.sopTable.name}</th>
-                  <th className="p-3.5">{copy.sopTable.department}</th>
-                  <th className="p-3.5">{copy.sopTable.confirmed}</th>
-                  <th className="p-3.5">{copy.sopTable.unconfirmed}</th>
-                  <th className="p-3.5">{copy.sopTable.percentage}</th>
-                  <th className="p-3.5">{copy.sopTable.format}</th>
-                  <th className="p-3.5">{copy.sopTable.action}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-default">
-                {sopReportRows.map((row) => (
-                  <tr key={row.name} className="hover:bg-surface-selected/50">
-                    <td className="p-3.5 font-semibold text-text-primary">{row.name}</td>
-                    <td className="p-3.5 text-text-secondary">{row.department}</td>
-                    <td className="p-3.5 text-text-secondary">{row.confirmed}</td>
-                    <td className="p-3.5 text-text-secondary">{row.unconfirmed}</td>
-                    <td className="p-3.5 text-text-secondary">{row.percentage}</td>
-                    <td className="p-3.5 font-medium text-emerald-600">{row.format}</td>
-                    <td className="p-3.5">
-                      <button
-                        type="button"
-                        onClick={() => setNotice(copy.notice(copy.download))}
-                        className="text-[#2563EB] hover:opacity-80"
-                      >
-                        {copy.download}
-                      </button>
-                    </td>
+        {loading ? (
+          <p className="text-sm text-text-secondary">{copy.loading}</p>
+        ) : activeTab === "completion" ? (
+          mandRows.length === 0 ? (
+            <EmptyState message={copy.empty} />
+          ) : (
+            <div className="overflow-x-auto border-y border-border-default">
+              <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+                <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-secondary">
+                  <tr>
+                    <th className="p-3">{copy.mandCols.employee}</th>
+                    <th className="p-3">{copy.mandCols.learning}</th>
+                    <th className="p-3">{copy.mandCols.status}</th>
+                    <th className="p-3">{copy.mandCols.due}</th>
+                    <th className="p-3">{copy.mandCols.completed}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : activeTab === "assessmentPass" ? (
-          <div className="overflow-x-auto border-y border-border-default">
-            <table className="w-full min-w-[1050px] table-fixed border-collapse text-left text-sm">
-              <colgroup>
-                <col className="w-[24%]" />
-                <col className="w-[18%]" />
-                <col className="w-[10%]" />
-                <col className="w-[8%]" />
-                <col className="w-[11%]" />
-                <col className="w-[12%]" />
-                <col className="w-[9%]" />
-                <col className="w-[8%]" />
-              </colgroup>
-              <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
-                <tr>
-                  <th className="p-3.5">{copy.assessmentTable.name}</th>
-                  <th className="p-3.5">{copy.assessmentTable.assessment}</th>
-                  <th className="p-3.5">{copy.assessmentTable.participants}</th>
-                  <th className="p-3.5">{copy.assessmentTable.passed}</th>
-                  <th className="p-3.5">{copy.assessmentTable.failed}</th>
-                  <th className="p-3.5">{copy.assessmentTable.percentage}</th>
-                  <th className="p-3.5">{copy.assessmentTable.format}</th>
-                  <th className="p-3.5">{copy.assessmentTable.action}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-default">
-                {filteredAssessmentRows.map((row) => (
-                  <tr key={row.name} className="hover:bg-surface-selected/50">
-                    <td className="p-3.5 font-semibold text-text-primary">{row.name}</td>
-                    <td className="p-3.5 text-text-secondary">{row.assessment}</td>
-                    <td className="p-3.5 text-text-secondary">{row.participants}</td>
-                    <td className="p-3.5 text-text-secondary">{row.passed}</td>
-                    <td className="p-3.5 text-text-secondary">{row.failed}</td>
-                    <td className="p-3.5 text-text-secondary">{row.percentage}</td>
-                    <td className="p-3.5 font-medium text-emerald-600">{row.format}</td>
-                    <td className="p-3.5">
-                      <button
-                        type="button"
-                        onClick={() => setNotice(copy.notice(copy.download))}
-                        className="text-[#2563EB] hover:opacity-80"
-                      >
-                        {copy.download}
-                      </button>
-                    </td>
+                </thead>
+                <tbody className="divide-y divide-border-default">
+                  {mandRows.map((r) => (
+                    <tr key={r.id}>
+                      <td className="p-3 font-medium">{r.employee?.full_name || "—"}</td>
+                      <td className="p-3">
+                        {locale === "en"
+                          ? (r.learning_path ?? r.learningPath)?.title_en || (r.learning_path ?? r.learningPath)?.title_id || "—"
+                          : (r.learning_path ?? r.learningPath)?.title_id || (r.learning_path ?? r.learningPath)?.title_en || "—"}
+                      </td>
+                      <td className="p-3">
+                        <span
+                          className={`rounded-sm px-2 py-0.5 text-xs ${
+                            r.status === "completed"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : r.status === "overdue"
+                                ? "bg-red-50 text-red-700"
+                                : r.status === "in_progress"
+                                  ? "bg-amber-50 text-amber-700"
+                                  : "bg-[#F3F4F6] text-text-secondary"
+                          }`}
+                        >
+                          {copy.mandStatus[r.status as keyof typeof copy.mandStatus] ?? r.status}
+                        </span>
+                      </td>
+                      <td className="p-3 text-text-secondary">{r.due_at || "—"}</td>
+                      <td className="p-3 text-text-secondary">{r.completed_at ? r.completed_at.slice(0, 10) : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : activeTab === "sop" ? (
+          sopRows.length === 0 ? (
+            <EmptyState message={copy.empty} />
+          ) : (
+            <div className="overflow-x-auto border-y border-border-default">
+              <table className="w-full min-w-[650px] border-collapse text-left text-sm">
+                <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-secondary">
+                  <tr>
+                    <th className="p-3">{copy.sopCols.employee}</th>
+                    <th className="p-3">{copy.sopCols.sop}</th>
+                    <th className="p-3">{copy.sopCols.status}</th>
+                    <th className="p-3">{copy.sopCols.due}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : activeTab === "competencyFulfilled" ? (
-          <div className="overflow-x-auto border-y border-border-default">
-            <table className="w-full min-w-[1100px] table-fixed border-collapse text-left text-sm">
-              <colgroup>
-                <col className="w-[20%]" />
-                <col className="w-[14%]" />
-                <col className="w-[16%]" />
-                <col className="w-[10%]" />
-                <col className="w-[13%]" />
-                <col className="w-[11%]" />
-                <col className="w-[8%]" />
-                <col className="w-[8%]" />
-              </colgroup>
-              <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
-                <tr>
-                  <th className="p-3.5">{copy.competencyTable.name}</th>
-                  <th className="p-3.5">{copy.competencyTable.job}</th>
-                  <th className="p-3.5">{copy.competencyTable.competency}</th>
-                  <th className="p-3.5">{copy.competencyTable.fulfilled}</th>
-                  <th className="p-3.5">{copy.competencyTable.unfulfilled}</th>
-                  <th className="p-3.5">{copy.competencyTable.percentage}</th>
-                  <th className="p-3.5">{copy.competencyTable.format}</th>
-                  <th className="p-3.5">{copy.competencyTable.action}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-default">
-                {filteredCompetencyRows.map((row) => (
-                  <tr key={row.name} className="hover:bg-surface-selected/50">
-                    <td className="p-3.5 font-semibold text-text-primary">{row.name}</td>
-                    <td className="p-3.5 text-text-secondary">{row.job}</td>
-                    <td className="p-3.5 text-text-secondary">{row.competency}</td>
-                    <td className="p-3.5 text-text-secondary">{row.fulfilled}</td>
-                    <td className="p-3.5 text-text-secondary">{row.unfulfilled}</td>
-                    <td className="p-3.5 text-text-secondary">{row.percentage}</td>
-                    <td className="p-3.5 font-medium text-emerald-600">{row.format}</td>
-                    <td className="p-3.5">
-                      <button
-                        type="button"
-                        onClick={() => setNotice(copy.notice(copy.download))}
-                        className="text-[#2563EB] hover:opacity-80"
-                      >
-                        {copy.download}
-                      </button>
-                    </td>
+                </thead>
+                <tbody className="divide-y divide-border-default">
+                  {sopRows.map((r) => (
+                    <tr key={r.id}>
+                      <td className="p-3 font-medium">{r.name}</td>
+                      <td className="p-3">{r.code}</td>
+                      <td className="p-3">{r.status}</td>
+                      <td className="p-3 text-text-secondary">{r.due || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : activeTab === "assessment" ? (
+          assessRows.length === 0 ? (
+            <EmptyState message={copy.empty} />
+          ) : (
+            <div className="overflow-x-auto border-y border-border-default">
+              <table className="w-full min-w-[650px] border-collapse text-left text-sm">
+                <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-secondary">
+                  <tr>
+                    <th className="p-3">{copy.assessCols.employee}</th>
+                    <th className="p-3">{copy.assessCols.assessment}</th>
+                    <th className="p-3">{copy.assessCols.score}</th>
+                    <th className="p-3">{copy.assessCols.result}</th>
+                    <th className="p-3">{copy.assessCols.date}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border-default">
+                  {assessRows.map((r) => (
+                    <tr key={r.id}>
+                      <td className="p-3 font-medium">{r.name}</td>
+                      <td className="p-3">{r.assessment}</td>
+                      <td className="p-3">{r.score}</td>
+                      <td className="p-3">{r.result}</td>
+                      <td className="p-3 text-text-secondary">{r.date}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : compRows.length === 0 ? (
+          <EmptyState message={copy.empty} />
         ) : (
-        <div className="overflow-x-auto border-y border-border-default">
-          <table className="w-full min-w-[800px] table-fixed border-collapse text-left text-sm">
-            <colgroup>
-              <col className="w-[36%]" />
-              <col className="w-[18%]" />
-              <col className="w-[17%]" />
-              <col className="w-[14%]" />
-              <col className="w-[15%]" />
-            </colgroup>
-            <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
-              <tr>
-                <th className="p-3.5">{copy.table.name}</th>
-                <th className="p-3.5">{copy.table.type}</th>
-                <th className="p-3.5">{copy.table.created}</th>
-                <th className="p-3.5">{copy.table.format}</th>
-                <th className="p-3.5">{copy.table.action}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-default">
-              {rows.map((row) => (
-                <tr key={row.name} className="hover:bg-surface-selected/50">
-                  <td className="p-3.5 text-text-primary">{row.name}</td>
-                  <td className="p-3.5 text-text-secondary">{row.type}</td>
-                  <td className="p-3.5 text-text-secondary">{row.created}</td>
-                  {/* Format mengikuti warna desain: XLSX hijau, PDF merah (keputusan user) */}
-                  <td
-                    className={`p-3.5 font-medium ${
-                      row.format === "XLSX" ? "text-emerald-600" : "text-red-600"
-                    }`}
-                  >
-                    {row.format}
-                  </td>
-                  <td className="p-3.5">
-                    <button
-                      type="button"
-                      onClick={() => setNotice(copy.notice(copy.download))}
-                      className="text-[#2563EB] hover:opacity-80"
-                    >
-                      {copy.download}
-                    </button>
-                  </td>
+          <div className="overflow-x-auto border-y border-border-default">
+            <table className="w-full min-w-[650px] border-collapse text-left text-sm">
+              <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-secondary">
+                <tr>
+                  <th className="p-3">{copy.compCols.employee}</th>
+                  <th className="p-3">{copy.compCols.required}</th>
+                  <th className="p-3">{copy.compCols.met}</th>
+                  <th className="p-3">{copy.compCols.gap}</th>
+                  <th className="p-3">{copy.compCols.readiness}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-border-default">
+                {compRows.map((r) => (
+                  <tr key={r.employee_id}>
+                    <td className="p-3 font-medium">{r.full_name}</td>
+                    <td className="p-3">{r.total_required}</td>
+                    <td className="p-3">{r.met_or_exceeded}</td>
+                    <td className="p-3">{r.gap}</td>
+                    <td className="p-3 font-semibold">{r.readiness_percent}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
 
-        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
+        {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

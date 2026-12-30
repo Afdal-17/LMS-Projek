@@ -10,10 +10,13 @@ class Question extends Model
     use HasFactory;
 
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = [
         'assessment_id',
+        'competency_id',
+        'difficulty_level',
         'question_type',
         'prompt_id',
         'prompt_en',
@@ -31,6 +34,11 @@ class Question extends Model
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];
+    }
+
+    public function competency()
+    {
+        return $this->belongsTo(Competency::class, 'competency_id');
     }
 
     public function assessment()

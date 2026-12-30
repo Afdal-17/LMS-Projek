@@ -25,9 +25,7 @@ class SopWorkflowService
 {
     public const VERSION_STATUSES = ['draft', 'pending_approval', 'approved', 'published', 'archived'];
 
-    public function __construct(private AuditLogger $audit)
-    {
-    }
+    public function __construct(private AuditLogger $audit) {}
 
     /**
      * Buat SOP baru beserta versi pertama (draft).
@@ -156,9 +154,10 @@ class SopWorkflowService
     /**
      * approved → published. Versi published lama diarsipkan, assignment + notifikasi dibuat.
      */
-    public function publish(SopVersion $version, User $actor): SopVersion
+    public function publish(SopVersion $version, User $actor, bool $force = false): SopVersion
     {
-        $allowed = $version->status === 'approved'
+        $allowed = $force
+            || $version->status === 'approved'
             || ($version->status === 'draft' && ! $this->approvalRequired());
 
         if (! $allowed) {

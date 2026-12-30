@@ -1,383 +1,308 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
 import { HrShell } from "./hr-shell";
-import { FilterTrigger } from "@/components/ui/filter-trigger";
-import { EmployeePicker } from "@/components/ui/employee-picker";
-import { Toast } from "@/components/ui/toast";
-import { EmptyState } from "@/components/ui/empty-error-state";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { ModalForm } from "@/components/ui/modal-form";
+import { EmptyState } from "@/components/ui/empty-error-state";
+import { Toast } from "@/components/ui/toast";
+import { learningPathService } from "@/lib/learningPathService";
+import { organizationService } from "@/lib/organizationService";
+import { courseService } from "@/lib/courseService";
+import { getApiErrorMessage } from "@/lib/api";
+
+interface EmpOpt {
+  id: string;
+  full_name: string;
+}
+
+interface CourseOpt {
+  id: string;
+  title: string;
+}
+
+interface AssignmentRow {
+  id: string;
+  employee_id?: string;
+  employee?: { id: string; full_name: string } | null;
+  learning_path?: { id: string; title_id?: string; title_en?: string } | null;
+  item_type?: string;
+  item_id?: string | null;
+  status: string;
+  due_at?: string | null;
+}
 
 const translations = {
   id: {
     pageTitle: "Penugasan Pelatihan",
-    subtitles: {
-      active: "Tugaskan pelatihan ke karyawan dan pantau tenggatnya.",
-      done: "Riwayat pelatihan yang sudah diselesaikan karyawan.",
-    },
-    tabs: {
-      active: "Aktif",
-      done: "Selesai",
-    },
-    programFilter: "Nama Program",
-    jobFilter: "Jabatan",
-    activeTable: {
-      employee: "Karyawan",
-      program: "Program",
-      assigned: "Ditugaskan",
-      due: "Tenggat",
-      progress: "Progres",
-      status: "Status",
-      action: "Aksi",
-    },
-    doneTable: {
-      employee: "Karyawan",
-      program: "Program",
-      assigned: "Ditugaskan",
-      completed: "Selesai pada",
-      score: "Nilai",
-      status: "Status",
-      action: "Aksi",
-    },
-    statuses: {
-      ongoing: "Berlangsung",
-      notStarted: "Belum mulai",
-      late: "Terlambat",
-      done: "Selesai",
-    },
+    subtitle: "Buat dan pantau penugasan pelatihan karyawan.",
+    add: "Buat Penugasan",
+    emp: "Karyawan",
+    course: "Kursus / Materi",
+    due: "Tenggat",
+    status: "Status",
+    type: "Jenis",
+    action: "Aksi",
     remind: "Ingatkan",
-    view: "Lihat",
-    remindNotice: (name: string) => `Pengingat untuk "${name}" belum terhubung ke backend.`,
-    viewNotice: (name: string) => `Detail penugasan "${name}" belum terhubung ke backend.`,
-    assignButton: "+ Tambah Penugasan",
-    pickerAssigned: (count: number) => `Berhasil menugaskan ${count} karyawan.`,
-    close: "Tutup",
+    complete: "Tandai Selesai",
+    del: "Hapus",
+    reminded: "Pengingat berhasil dikirim.",
+    completedMsg: "Penugasan ditandai selesai.",
+    deletedMsg: "Penugasan berhasil dihapus.",
+    statuses: {
+      assigned: "Ditugaskan",
+      in_progress: "Berjalan",
+      completed: "Selesai",
+      overdue: "Terlambat",
+    } as Record<string, string>,
+    empty: "Belum ada penugasan pelatihan.",
+    loading: "Memuat penugasan...",
+    saved: "Penugasan berhasil dibuat.",
+    failed: "Gagal memproses penugasan.",
   },
   en: {
     pageTitle: "Training Assignments",
-    subtitles: {
-      active: "Assign training to employees and track their deadlines.",
-      done: "Training history completed by employees.",
-    },
-    tabs: {
-      active: "Active",
-      done: "Completed",
-    },
-    programFilter: "Program name",
-    jobFilter: "Job title",
-    activeTable: {
-      employee: "Employee",
-      program: "Program",
-      assigned: "Assigned",
-      due: "Due date",
-      progress: "Progress",
-      status: "Status",
-      action: "Action",
-    },
-    doneTable: {
-      employee: "Employee",
-      program: "Program",
-      assigned: "Assigned",
-      completed: "Completed on",
-      score: "Score",
-      status: "Status",
-      action: "Action",
-    },
-    statuses: {
-      ongoing: "In progress",
-      notStarted: "Not started",
-      late: "Late",
-      done: "Completed",
-    },
+    subtitle: "Create and monitor employee training assignments.",
+    add: "New Assignment",
+    emp: "Employee",
+    course: "Course / Material",
+    due: "Due Date",
+    status: "Status",
+    type: "Type",
+    action: "Action",
     remind: "Remind",
-    view: "View",
-    remindNotice: (name: string) => `Reminder for "${name}" is not connected to backend yet.`,
-    viewNotice: (name: string) => `Assignment detail "${name}" is not connected to backend yet.`,
-    assignButton: "+ Add Assignment",
-    pickerAssigned: (count: number) => `Successfully assigned ${count} employees.`,
-    close: "Close",
+    complete: "Mark Complete",
+    del: "Delete",
+    reminded: "Reminder sent successfully.",
+    completedMsg: "Assignment marked as completed.",
+    deletedMsg: "Assignment deleted successfully.",
+    statuses: {
+      assigned: "Assigned",
+      in_progress: "In progress",
+      completed: "Completed",
+      overdue: "Overdue",
+    } as Record<string, string>,
+    empty: "No training assignments yet.",
+    loading: "Loading assignments...",
+    saved: "Assignment created successfully.",
+    failed: "Failed to process assignment.",
   },
 } as const;
-
-const activeAssignments = [
-  { employee: "Ayu Pratiwi", job: "Staf Operasional", program: "Keselamatan Kerja Dasar", assigned: "01 Des 2026", due: "12 Des 2026", progress: 75, status: "ongoing" },
-  { employee: "Bagas Ramadhan", job: "Analis Keuangan", program: "Dasar Analisis Keuangan", assigned: "02 Des 2026", due: "16 Des 2026", progress: 33, status: "ongoing" },
-  { employee: "Citra Maharani", job: "Staf SDM", program: "Orientasi Karyawan Baru", assigned: "03 Des 2026", due: "17 Des 2026", progress: 0, status: "notStarted" },
-  { employee: "Dimas Saputra", job: "Analis Sistem", program: "Perlindungan Data Pribadi", assigned: "25 Nov 2026", due: "08 Des 2026", progress: 67, status: "late" },
-  { employee: "Nabila Putri", job: "Staf Layanan", program: "Komunikasi Pelanggan", assigned: "04 Des 2026", due: "18 Des 2026", progress: 25, status: "ongoing" },
-] as const;
-
-const doneAssignments = [
-  { employee: "Ayu Pratiwi", job: "Staf Operasional", program: "Orientasi Karyawan Baru", assigned: "03 Nov 2026", completed: "06 Nov 2026", score: 92, status: "done" },
-  { employee: "Bagas Ramadhan", job: "Analis Keuangan", program: "Keselamatan Kerja Dasar", assigned: "05 Nov 2026", completed: "10 Nov 2026", score: 88, status: "done" },
-  { employee: "Citra Maharani", job: "Staf SDM", program: "Kepatuhan SOP Operasional", assigned: "06 Nov 2026", completed: "11 Nov 2026", score: 94, status: "done" },
-  { employee: "Dimas Saputra", job: "Analis Sistem", program: "Analisis Data Dasar", assigned: "09 Nov 2026", completed: "13 Nov 2026", score: 90, status: "done" },
-  { employee: "Nabila Putri", job: "Staf Layanan", program: "Perlindungan Data Pribadi", assigned: "10 Nov 2026", completed: "16 Nov 2026", score: 96, status: "done" },
-] as const;
-
-const programOptions = [
-  ...new Set([...activeAssignments, ...doneAssignments].map((row) => row.program)),
-];
-const jobOptions = [
-  ...new Set([...activeAssignments, ...doneAssignments].map((row) => row.job)),
-];
-
-const statusStyles: Record<string, string> = {
-  ongoing: "bg-emerald-50 text-emerald-700",
-  notStarted: "bg-amber-50 text-amber-700",
-  late: "bg-red-50 text-red-700",
-  done: "bg-emerald-50 text-emerald-700",
-};
-
-type Tab = "active" | "done";
 
 export default function HrAssignmentsPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const copy = translations[locale];
-  const [tab, setTab] = useState<Tab>("active");
-  const [programFilter, setProgramFilter] = useState("");
-  const [jobFilter, setJobFilter] = useState("");
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [employees, setEmployees] = useState<EmpOpt[]>([]);
+  const [courses, setCourses] = useState<CourseOpt[]>([]);
+  const [rows, setRows] = useState<AssignmentRow[]>([]);
+  const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
+  const [modal, setModal] = useState<{ employee_id: string; item_id: string; due_at: string } | null>(null);
 
-  const warn = (message: string) => {
-    setNoticeType("warning");
-    setNotice(message);
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [empRes, cRes, aRes] = await Promise.all([
+        organizationService.getEmployees({ per_page: 100 }),
+        courseService.getCourses({ per_page: 100 }).catch(() => ({ data: [] })),
+        learningPathService.getLearningAssignments({ per_page: 100 }).catch(() => ({ data: [] })),
+      ]);
+      setEmployees(empRes?.data ?? []);
+      setCourses(cRes?.data ?? []);
+      setRows(aRes?.data ?? []);
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.failed));
+    } finally {
+      setLoading(false);
+    }
   };
-  const succeed = (message: string) => {
-    setNoticeType("success");
-    setNotice(message);
+
+  useEffect(() => {
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale]);
+
+  const handleCreate = async () => {
+    if (!modal || !modal.employee_id) return;
+    try {
+      await learningPathService.createAssignment({
+        employee_id: modal.employee_id,
+        assignment_source: "manual",
+        item_type: "course",
+        item_id: modal.item_id || null,
+        is_mandatory: true,
+        due_at: modal.due_at || null,
+      });
+      setModal(null);
+      setNoticeType("success");
+      setNotice(copy.saved);
+      loadData();
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.failed));
+    }
   };
 
-  const matches = (program: string, job: string) =>
-    (!programFilter || program === programFilter) && (!jobFilter || job === jobFilter);
-  const activeRows = activeAssignments.filter((row) => matches(row.program, row.job));
-  const doneRows = doneAssignments.filter((row) => matches(row.program, row.job));
+  const handleAction = async (kind: "remind" | "complete" | "delete", id: string) => {
+    try {
+      if (kind === "remind") {
+        await learningPathService.remindAssignment(id);
+        setNotice(copy.reminded);
+      } else if (kind === "complete") {
+        await learningPathService.markCompleted(id);
+        setNotice(copy.completedMsg);
+      } else {
+        await learningPathService.deleteAssignment(id);
+        setNotice(copy.deletedMsg);
+      }
+      setNoticeType("success");
+      loadData();
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.failed));
+    }
+  };
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "active", label: copy.tabs.active },
-    { id: "done", label: copy.tabs.done },
-  ];
+  const courseTitleMap = new Map(courses.map((c) => [c.id, c.title]));
 
   return (
-    <HrShell
-      activePage="assignments"
-      locale={locale}
-      onLocaleChange={setLocale}
-      pageTitle={copy.pageTitle}
-    >
+    <HrShell activePage="assignments" locale={locale} onLocaleChange={setLocale} pageTitle={copy.pageTitle}>
       <div className="space-y-6">
-        <p className="text-sm leading-5 text-text-secondary">{copy.subtitles[tab]}</p>
+        <p className="text-sm text-text-secondary">{copy.subtitle}</p>
+        <button
+          type="button"
+          onClick={() =>
+            setModal({
+              employee_id: employees[0]?.id || "",
+              item_id: courses[0]?.id || "",
+              due_at: "",
+            })
+          }
+          className="rounded-sm bg-brand-navy px-4 py-2 text-sm font-medium text-white hover:bg-brand-sidebar"
+        >
+          {copy.add}
+        </button>
 
-        {/* Tab: Aktif / Selesai */}
-        <nav aria-label={copy.pageTitle} className="border-b border-border-default">
-          <div className="flex gap-6">
-            {tabs.map(({ id, label }) => {
-              const active = id === tab;
-              return (
-                <button
-                  aria-current={active ? "page" : undefined}
-                  className={`-mb-px border-b-2 pb-3 text-sm ${
-                    active
-                      ? "border-brand-navy font-semibold text-text-primary"
-                      : "border-transparent text-text-secondary hover:text-text-primary"
-                  }`}
-                  key={id}
-                  onClick={() => setTab(id)}
-                  type="button"
-                >
-                  {label}
-                </button>
-              );
-            })}
+        {loading ? (
+          <p className="text-sm text-text-secondary">{copy.loading}</p>
+        ) : rows.length === 0 ? (
+          <EmptyState message={copy.empty} />
+        ) : (
+          <div className="overflow-x-auto border-y border-border-default">
+            <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+              <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-secondary">
+                <tr>
+                  <th className="p-3">{copy.emp}</th>
+                  <th className="p-3">{copy.course}</th>
+                  <th className="p-3">{copy.type}</th>
+                  <th className="p-3">{copy.status}</th>
+                  <th className="p-3">{copy.due}</th>
+                  <th className="p-3">{copy.action}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-default">
+                {rows.map((r) => {
+                  const lpTitle =
+                    locale === "en"
+                      ? r.learning_path?.title_en || r.learning_path?.title_id
+                      : r.learning_path?.title_id || r.learning_path?.title_en;
+                  const title = (r.item_id ? courseTitleMap.get(r.item_id) : undefined) || lpTitle || "—";
+                  return (
+                    <tr key={r.id}>
+                      <td className="p-3 font-medium">{r.employee?.full_name || "—"}</td>
+                      <td className="p-3">{title}</td>
+                      <td className="p-3 text-text-secondary">{r.item_type || "course"}</td>
+                      <td className="p-3">
+                        <span
+                          className={`rounded-sm px-2 py-0.5 text-xs ${
+                            r.status === "completed"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : r.status === "overdue"
+                                ? "bg-red-50 text-red-700"
+                                : "bg-[#F3F4F6] text-text-secondary"
+                          }`}
+                        >
+                          {copy.statuses[r.status] ?? r.status}
+                        </span>
+                      </td>
+                      <td className="p-3 text-text-secondary">{r.due_at ? new Date(r.due_at).toLocaleDateString() : "—"}</td>
+                      <td className="p-3 space-x-3 whitespace-nowrap">
+                        {r.status !== "completed" && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleAction("remind", r.id)}
+                              className="text-action-link hover:underline"
+                            >
+                              {copy.remind}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleAction("complete", r.id)}
+                              className="text-emerald-700 hover:underline"
+                            >
+                              {copy.complete}
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleAction("delete", r.id)}
+                          className="text-red-600 hover:underline"
+                        >
+                          {copy.del}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        </nav>
-
-        {/* Filter: Nama Program, Jabatan (kedua dropdown di kedua tab) */}
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative w-full sm:w-56">
-            <select
-              aria-label={copy.programFilter}
-              className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
-              onChange={(event) => setProgramFilter(event.target.value)}
-              value={programFilter}
-            >
-              <option value="">{copy.programFilter}</option>
-              {programOptions.map((program) => (
-                <option key={program} value={program}>
-                  {program}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary"
-            />
-          </div>
-
-          <div className="relative w-full sm:w-56">
-            <select
-              aria-label={copy.jobFilter}
-              className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
-              onChange={(event) => setJobFilter(event.target.value)}
-              value={jobFilter}
-            >
-              <option value="">{copy.jobFilter}</option>
-              {jobOptions.map((job) => (
-                <option key={job} value={job}>
-                  {job}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary"
-            />
-          </div>
-
-          <FilterTrigger
-            fields={[
-              { key: "program", label: copy.programFilter, onChange: setProgramFilter, options: programOptions, placeholder: copy.programFilter, value: programFilter },
-              { key: "job", label: copy.jobFilter, onChange: setJobFilter, options: jobOptions, placeholder: copy.jobFilter, value: jobFilter },
-            ]}
-            onReset={() => {
-              setProgramFilter("");
-              setJobFilter("");
-            }}
-          />
-
-          <button
-            type="button"
-            onClick={() => setPickerOpen(true)}
-            className="ml-auto h-10 rounded-sm bg-brand-navy px-5 text-sm font-semibold text-white hover:bg-brand-sidebar transition-colors"
-          >
-            {copy.assignButton}
-          </button>
-        </div>
-
-        {pickerOpen && (
-          <EmployeePicker
-            employees={activeRows.map((r, idx) => ({ id: String(idx), name: r.employee }))}
-            onClose={() => setPickerOpen(false)}
-            onConfirm={(ids) => {
-              setPickerOpen(false);
-              succeed(copy.pickerAssigned(ids.length));
-            }}
-          />
         )}
 
-        {/* Tabel penugasan */}
-        {(tab === "active" ? activeRows : doneRows).length === 0 ? (
-          <EmptyState />
-        ) : (
-        <div className="overflow-x-auto rounded-md border border-border-default">
-          {tab === "active" ? (
-            <table className="w-full min-w-[1000px] table-fixed border-collapse text-left text-sm">
-              <colgroup>
-                <col className="w-[16%]" />
-                <col className="w-[22%]" />
-                <col className="w-[13%]" />
-                <col className="w-[13%]" />
-                <col className="w-[10%]" />
-                <col className="w-[14%]" />
-                <col className="w-[12%]" />
-              </colgroup>
-              <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-primary">
-                <tr>
-                  <th className="p-3.5">{copy.activeTable.employee}</th>
-                  <th className="p-3.5">{copy.activeTable.program}</th>
-                  <th className="p-3.5">{copy.activeTable.assigned}</th>
-                  <th className="p-3.5">{copy.activeTable.due}</th>
-                  <th className="p-3.5">{copy.activeTable.progress}</th>
-                  <th className="p-3.5">{copy.activeTable.status}</th>
-                  <th className="p-3.5">{copy.activeTable.action}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-default">
-                {activeRows.map((row) => (
-                  <tr className="hover:bg-surface-selected/50" key={`${row.employee}-${row.program}`}>
-                    <td className="truncate p-3.5 font-medium text-text-primary">{row.employee}</td>
-                    <td className="truncate p-3.5 text-text-secondary">{row.program}</td>
-                    <td className="truncate p-3.5 text-text-secondary">{row.assigned}</td>
-                    <td className="truncate p-3.5 text-text-secondary">{row.due}</td>
-                    <td className="p-3.5 text-text-secondary">{row.progress}%</td>
-                    <td className="p-3.5">
-                      <span
-                        className={`inline-flex rounded-sm px-2.5 py-0.5 text-xs font-medium ${statusStyles[row.status]}`}
-                      >
-                        {copy.statuses[row.status as keyof typeof copy.statuses]}
-                      </span>
-                    </td>
-                    <td className="p-3.5">
-                      <button
-                        className="text-[#2563EB] hover:opacity-80"
-                        onClick={() => warn(copy.remindNotice(row.employee))}
-                        type="button"
-                      >
-                        {copy.remind}
-                      </button>
-                    </td>
-                  </tr>
+        {modal && (
+          <ModalForm title={copy.add} isOpen={!!modal} onClose={() => setModal(null)} onSubmit={handleCreate}>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.emp}</label>
+              <select
+                value={modal.employee_id}
+                onChange={(e) => setModal({ ...modal, employee_id: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm"
+              >
+                {employees.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.full_name}
+                  </option>
                 ))}
-              </tbody>
-            </table>
-          ) : (
-            <table className="w-full min-w-[1000px] table-fixed border-collapse text-left text-sm">
-              <colgroup>
-                <col className="w-[16%]" />
-                <col className="w-[24%]" />
-                <col className="w-[13%]" />
-                <col className="w-[13%]" />
-                <col className="w-[9%]" />
-                <col className="w-[13%]" />
-                <col className="w-[12%]" />
-              </colgroup>
-              <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-primary">
-                <tr>
-                  <th className="p-3.5">{copy.doneTable.employee}</th>
-                  <th className="p-3.5">{copy.doneTable.program}</th>
-                  <th className="p-3.5">{copy.doneTable.assigned}</th>
-                  <th className="p-3.5">{copy.doneTable.completed}</th>
-                  <th className="p-3.5">{copy.doneTable.score}</th>
-                  <th className="p-3.5">{copy.doneTable.status}</th>
-                  <th className="p-3.5">{copy.doneTable.action}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-default">
-                {doneRows.map((row, index) => (
-                  <tr
-                    className={`hover:bg-surface-selected/50 ${index % 2 === 1 ? "bg-[#F9FAFB]" : ""}`}
-                    key={`${row.employee}-${row.program}`}
-                  >
-                    <td className="truncate p-3.5 font-medium text-text-primary">{row.employee}</td>
-                    <td className="truncate p-3.5 text-text-secondary">{row.program}</td>
-                    <td className="truncate p-3.5 text-text-secondary">{row.assigned}</td>
-                    <td className="truncate p-3.5 text-text-secondary">{row.completed}</td>
-                    <td className="p-3.5 text-text-secondary">{row.score}</td>
-                    <td className="p-3.5">
-                      <span
-                        className={`inline-flex rounded-sm px-2.5 py-0.5 text-xs font-medium ${statusStyles[row.status]}`}
-                      >
-                        {copy.statuses[row.status as keyof typeof copy.statuses]}
-                      </span>
-                    </td>
-                    <td className="p-3.5">
-                      <button
-                        className="text-[#2563EB] hover:opacity-80"
-                        onClick={() => warn(copy.viewNotice(row.employee))}
-                        type="button"
-                      >
-                        {copy.view}
-                      </button>
-                    </td>
-                  </tr>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.course}</label>
+              <select
+                value={modal.item_id}
+                onChange={(e) => setModal({ ...modal, item_id: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm"
+              >
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
                 ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.due}</label>
+              <input
+                type="date"
+                value={modal.due_at}
+                onChange={(e) => setModal({ ...modal, due_at: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm"
+              />
+            </div>
+          </ModalForm>
         )}
 
         {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}

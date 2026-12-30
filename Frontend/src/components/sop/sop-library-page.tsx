@@ -1,185 +1,210 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { EmployeeShell } from "@/components/layout/employee-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
 import { FilterTrigger } from "@/components/ui/filter-trigger";
 import { ViewerSopModal } from "@/components/ui/viewer-sop-modal";
 import { EmptyState } from "@/components/ui/empty-error-state";
-
-const procedures = [
-  {
-    code: "SOP-HR-001",
-    title: "Orientasi Karyawan Baru",
-    titleEn: "New Employee Orientation",
-    version: "1.2",
-    effectiveId: "01 Nov 2026",
-    effectiveEn: "01 Nov 2026",
-    department: "hr",
-    category: "orientation",
-  },
-  {
-    code: "SOP-K3-002",
-    title: "Keselamatan dan Kesehatan Kerja",
-    titleEn: "Occupational Health and Safety",
-    version: "2.0",
-    effectiveId: "15 Okt 2026",
-    effectiveEn: "15 Oct 2026",
-    department: "safety",
-    category: "safety",
-  },
-  {
-    code: "SOP-OPS-003",
-    title: "Penerimaan dan Penyimpanan Barang",
-    titleEn: "Goods Receiving and Storage",
-    version: "1.1",
-    effectiveId: "01 Sep 2026",
-    effectiveEn: "01 Sep 2026",
-    department: "operations",
-    category: "operations",
-  },
-  {
-    code: "SOP-IT-004",
-    title: "Pengelolaan Akses Sistem",
-    titleEn: "System Access Management",
-    version: "1.3",
-    effectiveId: "20 Nov 2026",
-    effectiveEn: "20 Nov 2026",
-    department: "it",
-    category: "informationTechnology",
-  },
-  {
-    code: "SOP-QA-005",
-    title: "Penanganan Keluhan Pelanggan",
-    titleEn: "Customer Complaint Handling",
-    version: "2.1",
-    effectiveId: "01 Des 2026",
-    effectiveEn: "01 Dec 2026",
-    department: "quality",
-    category: "quality",
-  },
-] as const;
-
-type DepartmentFilter =
-  | "all"
-  | (typeof procedures)[number]["department"];
-type CategoryFilter = "all" | (typeof procedures)[number]["category"];
+import { Toast } from "@/components/ui/toast";
+import { sopService, type SopItem } from "@/lib/sopService";
+import { getApiErrorMessage } from "@/lib/api";
 
 const translations = {
   id: {
     pageTitle: "Pustaka SOP",
     subtitle: "Temukan prosedur operasional standar perusahaan.",
-    department: "Departemen",
-    allDepartments: "Semua departemen",
-    departments: {
-      hr: "SDM",
-      safety: "K3",
-      operations: "Operasional",
-      it: "Teknologi Informasi",
-      quality: "Kualitas",
-    },
-    category: "Kategori",
-    allCategories: "Semua kategori",
-    categories: {
-      orientation: "Orientasi",
-      safety: "Keselamatan",
-      operations: "Operasional",
-      informationTechnology: "Teknologi Informasi",
-      quality: "Kualitas",
-    },
+    department: "Kategori",
+    allDepartments: "Semua kategori",
+    riskLevel: "Tingkat Risiko",
+    allRisks: "Semua risiko",
     code: "Kode",
     title: "Judul",
     version: "Versi",
     effective: "Berlaku",
     status: "Status",
     action: "Aksi",
-    active: "Aktif",
     view: "Lihat",
+    loading: "Memuat daftar SOP...",
+    loadFailed: "Gagal memuat daftar SOP dari server.",
+    ackSuccess: "SOP berhasil dikonfirmasi telah dibaca.",
+    ackFailed: "Gagal mengonfirmasi SOP.",
+    downloadFailed: "Berkas PDF SOP belum tersedia di server.",
     shownCount: (count: number) => `Menampilkan ${count} SOP`,
     noResults: "Tidak ada SOP yang sesuai dengan filter.",
-    unavailable: (title: string) =>
-      `Dokumen "${title}" belum terhubung ke layanan LMS.`,
-    closeNotice: "Tutup pemberitahuan",
-    close: "Tutup",
+    statusLabels: {
+      active: "Terbit",
+      draft: "Draf",
+      archived: "Arsip",
+    } as Record<string, string>,
   },
   en: {
     pageTitle: "SOP Library",
     subtitle: "Find the company's standard operating procedures.",
-    department: "Department",
-    allDepartments: "All departments",
-    departments: {
-      hr: "Human Resources",
-      safety: "Safety",
-      operations: "Operations",
-      it: "Information Technology",
-      quality: "Quality",
-    },
-    category: "Category",
-    allCategories: "All categories",
-    categories: {
-      orientation: "Orientation",
-      safety: "Safety",
-      operations: "Operations",
-      informationTechnology: "Information Technology",
-      quality: "Quality",
-    },
+    department: "Category",
+    allDepartments: "All categories",
+    riskLevel: "Risk Level",
+    allRisks: "All risk levels",
     code: "Code",
     title: "Title",
     version: "Version",
     effective: "Effective",
     status: "Status",
     action: "Action",
-    active: "Active",
     view: "View",
+    loading: "Loading SOPs...",
+    loadFailed: "Failed to load SOPs from server.",
+    ackSuccess: "SOP acknowledged successfully.",
+    ackFailed: "Failed to acknowledge SOP.",
+    downloadFailed: "SOP PDF file is not available on the server.",
     shownCount: (count: number) => `Showing ${count} SOPs`,
     noResults: "No SOPs match the selected filters.",
-    unavailable: (title: string) =>
-      `"${title}" is not connected to the LMS yet.`,
-    closeNotice: "Close notification",
-    close: "Close",
+    statusLabels: {
+      active: "Published",
+      draft: "Draft",
+      archived: "Archived",
+    } as Record<string, string>,
   },
 } as const;
 
 export default function SopLibraryPage() {
   const { locale, setLocale } = useEmployeeLocale();
-  const [department, setDepartment] = useState<DepartmentFilter>("all");
-  const [category, setCategory] = useState<CategoryFilter>("all");
-  const [viewing, setViewing] = useState<(typeof procedures)[number] | null>(null);
+  const [categoryCode, setCategoryCode] = useState<string>("all");
+  const [riskLevel, setRiskLevel] = useState<string>("all");
+  const [sops, setSops] = useState<SopItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [viewing, setViewing] = useState<SopItem | null>(null);
+  const [viewingVersionId, setViewingVersionId] = useState<string | null>(null);
+  const [viewingUrl, setViewingUrl] = useState<string | null>(null);
+  const [viewingEffective, setViewingEffective] = useState<string>("-");
+  const [acknowledging, setAcknowledging] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
   const copy = translations[locale];
 
-  const filteredProcedures = procedures.filter(
-    (procedure) =>
-      (department === "all" || procedure.department === department) &&
-      (category === "all" || procedure.category === category),
-  );
+  const loadSops = () => {
+    setLoading(true);
+    sopService
+      .getSops({ status: "active" })
+      .then((res) => {
+        const list = res.data ?? [];
+        setSops(list);
+        if (typeof window !== "undefined") {
+          const targetSopId = new URLSearchParams(window.location.search).get("sop_id");
+          if (targetSopId) {
+            const matched = list.find((s) => s.id === targetSopId || s.current_version?.id === targetSopId);
+            if (matched) {
+              void openViewer(matched);
+            }
+          }
+        }
+      })
+      .catch((err) => {
+        setSops([]);
+        setNoticeType("warning");
+        setNotice(getApiErrorMessage(err, copy.loadFailed));
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
 
-  function handleDepartmentChange(value: string) {
-    switch (value) {
-      case "hr":
-      case "safety":
-      case "operations":
-      case "it":
-      case "quality":
-        setDepartment(value);
-        break;
-      default:
-        setDepartment("all");
-    }
-  }
+  useEffect(() => {
+    loadSops();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale]);
 
-  function handleCategoryChange(value: string) {
-    switch (value) {
-      case "orientation":
-      case "safety":
-      case "operations":
-      case "informationTechnology":
-      case "quality":
-        setCategory(value);
-        break;
-      default:
-        setCategory("all");
+  const categoryOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of sops) {
+      if (s.category?.code) {
+        map.set(s.category.code, s.category.name || s.category.code);
+      }
     }
-  }
+    return [...map.entries()].map(([value, label]) => ({ value, label }));
+  }, [sops]);
+
+  const riskOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of sops) {
+      if (s.category?.risk_level) set.add(s.category.risk_level);
+    }
+    return [...set].map((v) => ({ value: v, label: v }));
+  }, [sops]);
+
+  const filteredProcedures = sops.filter((sop) => {
+    const matchCategory =
+      categoryCode === "all" || sop.category?.code === categoryCode;
+    const matchRisk =
+      riskLevel === "all" || sop.category?.risk_level === riskLevel;
+    return matchCategory && matchRisk;
+  });
+
+  const openViewer = async (sop: SopItem) => {
+    setViewing(sop);
+    setViewingVersionId(sop.current_version?.id ?? null);
+    setViewingUrl(null);
+    setViewingEffective(sop.current_version?.effective_date || "-");
+    try {
+      const detail = await sopService.getSopDetail(sop.id);
+      const versions = detail?.data?.versions ?? [];
+      const current =
+        versions.find((v: { id: string }) => v.id === sop.current_version?.id) ??
+        versions.find((v: { status?: string }) => v.status === "published") ??
+        versions[0];
+      if (current?.id) {
+        setViewingVersionId(current.id);
+      }
+      if (current?.effective_date) {
+        setViewingEffective(current.effective_date);
+      }
+      if (current?.id) {
+        const dl = await sopService.downloadVersion(sop.id, current.id);
+        setViewingUrl(dl?.data?.url ?? null);
+      }
+    } catch {
+      // Viewer still opens with metadata even if PDF file is not uploaded yet
+    }
+  };
+
+  const handleDownload = async () => {
+    const versionId = viewingVersionId || viewing?.current_version?.id;
+    if (!viewing || !versionId) return;
+    try {
+      const dl = await sopService.downloadVersion(viewing.id, versionId);
+      const targetUrl = (dl?.data as { download_url?: string; url?: string })?.download_url || dl?.data?.url;
+      if (targetUrl) {
+        window.open(targetUrl, "_blank", "noopener,noreferrer");
+      } else {
+        setNoticeType("warning");
+        setNotice(copy.downloadFailed);
+      }
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.downloadFailed));
+    }
+  };
+
+  const handleAcknowledge = async () => {
+    const versionId = viewingVersionId || viewing?.current_version?.id;
+    if (!versionId) {
+      setViewing(null);
+      return;
+    }
+    try {
+      setAcknowledging(true);
+      await sopService.acknowledgeSop(versionId);
+      setNoticeType("success");
+      setNotice(copy.ackSuccess);
+      setViewing(null);
+      loadSops();
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.ackFailed));
+    } finally {
+      setAcknowledging(false);
+    }
+  };
 
   return (
     <EmployeeShell
@@ -195,31 +220,31 @@ export default function SopLibraryPage() {
           <span className="sr-only">{copy.department}</span>
           <select
             aria-label={copy.department}
-            className="h-10 min-w-[284px] rounded-md border border-border-default bg-white px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
-            onChange={(event) => handleDepartmentChange(event.target.value)}
-            value={department}
+            className="h-10 min-w-[260px] rounded-md border border-border-default bg-white px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
+            onChange={(event) => setCategoryCode(event.target.value)}
+            value={categoryCode}
           >
             <option value="all">{`${copy.department}: ${copy.allDepartments}`}</option>
-            {Object.entries(copy.departments).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+            {categoryOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </select>
         </label>
 
         <label>
-          <span className="sr-only">{copy.category}</span>
+          <span className="sr-only">{copy.riskLevel}</span>
           <select
-            aria-label={copy.category}
-            className="h-10 min-w-[232px] rounded-md border border-border-default bg-white px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
-            onChange={(event) => handleCategoryChange(event.target.value)}
-            value={category}
+            aria-label={copy.riskLevel}
+            className="h-10 min-w-[220px] rounded-md border border-border-default bg-white px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
+            onChange={(event) => setRiskLevel(event.target.value)}
+            value={riskLevel}
           >
-            <option value="all">{`${copy.category}: ${copy.allCategories}`}</option>
-            {Object.entries(copy.categories).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+            <option value="all">{`${copy.riskLevel}: ${copy.allRisks}`}</option>
+            {riskOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </select>
@@ -228,36 +253,35 @@ export default function SopLibraryPage() {
         <FilterTrigger
           fields={[
             {
-              key: "department",
+              key: "category",
               label: copy.department,
-              onChange: handleDepartmentChange,
+              onChange: setCategoryCode,
               options: [
                 { label: copy.allDepartments, value: "all" },
-                ...Object.entries(copy.departments).map(([value, label]) => ({ label, value })),
+                ...categoryOptions,
               ],
               placeholder: copy.department,
-              value: department,
+              value: categoryCode,
             },
             {
-              key: "category",
-              label: copy.category,
-              onChange: handleCategoryChange,
-              options: [
-                { label: copy.allCategories, value: "all" },
-                ...Object.entries(copy.categories).map(([value, label]) => ({ label, value })),
-              ],
-              placeholder: copy.category,
-              value: category,
+              key: "risk",
+              label: copy.riskLevel,
+              onChange: setRiskLevel,
+              options: [{ label: copy.allRisks, value: "all" }, ...riskOptions],
+              placeholder: copy.riskLevel,
+              value: riskLevel,
             },
           ]}
           onReset={() => {
-            setDepartment("all");
-            setCategory("all");
+            setCategoryCode("all");
+            setRiskLevel("all");
           }}
         />
       </div>
 
-      {filteredProcedures.length > 0 ? (
+      {loading ? (
+        <p className="mt-6 text-sm text-text-secondary">{copy.loading}</p>
+      ) : filteredProcedures.length > 0 ? (
         <div className="mt-6 overflow-x-auto">
           <table className="w-full min-w-[800px] table-fixed border-collapse text-left">
             <colgroup>
@@ -280,33 +304,47 @@ export default function SopLibraryPage() {
             </thead>
             <tbody>
               {filteredProcedures.map((procedure) => {
-                const title =
-                  locale === "id" ? procedure.title : procedure.titleEn;
-                const effective =
-                  locale === "id" ? procedure.effectiveId : procedure.effectiveEn;
+                const versionNumber =
+                  procedure.current_version?.version_number || "-";
+                const statusLabel =
+                  copy.statusLabels[procedure.status] ?? procedure.status;
 
                 return (
                   <tr
                     className="h-14 border-b border-border-default text-sm"
-                    key={procedure.code}
+                    key={procedure.id}
                   >
-                    <td className="px-3 text-text-primary">{procedure.code}</td>
+                    <td className="px-3 text-text-primary">{procedure.sop_code}</td>
                     <th className="px-3 text-left font-semibold text-text-primary">
-                      {title}
+                      {procedure.title}
                     </th>
+                    <td className="px-3 text-text-primary">{versionNumber}</td>
                     <td className="px-3 text-text-primary">
-                      {procedure.version}
+                      {procedure.current_version?.effective_date
+                        ? new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-GB", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          }).format(new Date(procedure.current_version.effective_date))
+                        : "-"}
                     </td>
-                    <td className="px-3 text-text-primary">{effective}</td>
                     <td className="px-3">
-                      <span className="inline-flex min-w-12 justify-center rounded-sm bg-[#DCFCE7] px-2 py-1 text-xs leading-[18px] text-[#15803D]">
-                        {copy.active}
+                      <span
+                        className={`inline-flex min-w-12 justify-center rounded-sm px-2 py-1 text-xs leading-[18px] ${
+                          procedure.status === "active"
+                            ? "bg-[#DCFCE7] text-[#15803D]"
+                            : procedure.status === "draft"
+                              ? "bg-[#FEF3C7] text-[#92400E]"
+                              : "bg-[#F3F4F6] text-text-secondary"
+                        }`}
+                      >
+                        {statusLabel}
                       </span>
                     </td>
                     <td className="px-3">
                       <button
                         className="text-sm text-action-link hover:underline"
-                        onClick={() => setViewing(procedure)}
+                        onClick={() => openViewer(procedure)}
                         type="button"
                       >
                         {copy.view}
@@ -330,17 +368,21 @@ export default function SopLibraryPage() {
 
       {viewing && (
         <ViewerSopModal
-          title={locale === "id" ? viewing.title : viewing.titleEn}
-          breadcrumb={[
-            copy.pageTitle,
-            locale === "id" ? viewing.title : viewing.titleEn,
-          ]}
-          code={viewing.code}
-          version={viewing.version}
-          effective={locale === "id" ? viewing.effectiveId : viewing.effectiveEn}
-          onConfirm={() => setViewing(null)}
+          title={viewing.title}
+          breadcrumb={[copy.pageTitle, viewing.title]}
+          code={viewing.sop_code}
+          version={viewing.current_version?.version_number || "-"}
+          effective={viewingEffective}
+          fileUrl={viewingUrl}
+          confirmDisabled={acknowledging || viewing.current_version?.status !== "published"}
+          onDownload={handleDownload}
+          onConfirm={handleAcknowledge}
           onClose={() => setViewing(null)}
         />
+      )}
+
+      {notice && (
+        <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />
       )}
     </EmployeeShell>
   );

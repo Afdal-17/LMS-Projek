@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Sop;
 
 use App\Http\Controllers\Controller;
 use App\Models\Sop;
+use App\Models\SopCategory;
 use App\Models\SopVersion;
+use App\Services\Audit\AuditLogger;
 use App\Services\Sop\SopWorkflowService;
 use App\Support\Localized;
 use Illuminate\Http\Request;
@@ -13,9 +15,7 @@ use Illuminate\Support\Facades\URL;
 
 class SopController extends Controller
 {
-    public function __construct(private SopWorkflowService $service)
-    {
-    }
+    public function __construct(private SopWorkflowService $service) {}
 
     /**
      * GET /api/v1/sops — katalog SOP (semua user dengan sop.view).
@@ -29,11 +29,16 @@ class SopController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
+        $canManage = $this->canManageSop($request);
+
         $query = Sop::with(['category', 'owner:id,full_name'])
             ->withCount('versions')
             ->orderBy('sop_code');
 
-        if (! empty($validated['status'])) {
+        if (! $canManage) {
+            $query->where('status', 'active')
+                ->whereHas('versions', fn ($q) => $q->where('status', 'published'));
+        } elseif (! empty($validated['status'])) {
             $query->where('status', $validated['status']);
         }
 
@@ -51,23 +56,36 @@ class SopController extends Controller
         $sops = $query->paginate($validated['per_page'] ?? 20);
         $locale = $request->attributes->get('locale', 'id');
 
-        $sops->getCollection()->transform(fn (Sop $sop) => [
-            'id' => $sop->id,
-            'sop_code' => $sop->sop_code,
-            'title' => $locale === 'en' ? $sop->title_en : $sop->title_id,
-            'category' => [
-                'code' => $sop->category?->code,
-                'name' => $sop->category ? (($locale === 'en' ? $sop->category->name_en : $sop->category->name_id)) : null,
-                'risk_level' => $sop->category?->risk_level,
-            ],
-            'status' => $sop->status,
-            'is_mandatory' => $sop->is_mandatory,
-            'requires_assessment' => $sop->requires_assessment,
-            'versions_count' => $sop->versions_count,
-            'current_version' => ($current = $sop->versions()->orderByDesc('version_number')->first())
-                ? ['id' => $current->id, 'version_number' => $current->version_number, 'status' => $current->status]
-                : null,
-        ]);
+        $sops->getCollection()->transform(function (Sop $sop) use ($locale, $canManage) {
+            $versionQuery = $sop->versions()->orderByDesc('version_number');
+            if (! $canManage) {
+                $versionQuery->where('status', 'published');
+            }
+            $current = $versionQuery->first();
+
+            return [
+                'id' => $sop->id,
+                'sop_code' => $sop->sop_code,
+                'title' => $locale === 'en' ? $sop->title_en : $sop->title_id,
+                'category' => [
+                    'code' => $sop->category?->code,
+                    'name' => $sop->category ? (($locale === 'en' ? $sop->category->name_en : $sop->category->name_id)) : null,
+                    'risk_level' => $sop->category?->risk_level,
+                ],
+                'status' => $sop->status,
+                'is_mandatory' => $sop->is_mandatory,
+                'requires_assessment' => $sop->requires_assessment,
+                'versions_count' => $sop->versions_count,
+                'current_version' => $current
+                    ? [
+                        'id' => $current->id,
+                        'version_number' => $current->version_number,
+                        'status' => $current->status,
+                        'effective_date' => $current->effective_date?->toDateString(),
+                    ]
+                    : null,
+            ];
+        });
 
         return response()->json([
             'data' => $sops->items(),
@@ -83,6 +101,30 @@ class SopController extends Controller
     }
 
     /**
+     * GET /api/v1/sop-categories — daftar kategori SOP (filter + form).
+     */
+    public function categories(Request $request)
+    {
+        $locale = $request->attributes->get('locale', 'id');
+        $categories = SopCategory::withCount('sops')->orderBy('code')->get();
+
+        return response()->json([
+            'data' => $categories->map(fn (SopCategory $category) => [
+                'code' => $category->code,
+                'name' => $locale === 'en' ? $category->name_en : $category->name_id,
+                'name_id' => $category->name_id,
+                'name_en' => $category->name_en,
+                'risk_level' => $category->risk_level,
+                'sops_count' => $category->sops_count,
+            ]),
+            'meta' => [
+                'timestamp' => now()->toISOString(),
+                'locale' => $locale,
+            ],
+        ]);
+    }
+
+    /**
      * GET /api/v1/sops/{id} — detail + riwayat versi + target.
      */
     public function show(Request $request, string $id)
@@ -92,12 +134,21 @@ class SopController extends Controller
             'owner:id,full_name,work_email',
             'versions' => fn ($q) => $q->orderByDesc('version_number'),
             'versions.targets',
-            'versions.approvals.approver:id,name',
+            'versions.approvals.approver:id,email',
         ])->find($id);
 
         if (! $sop) {
             return $this->error('SOP_NOT_FOUND', __('api.sop.not_found'), 404);
         }
+
+        $canManage = $this->canManageSop($request);
+        if (! $canManage && $sop->status !== 'active') {
+            return $this->error('SOP_NOT_FOUND', __('api.sop.not_found'), 404);
+        }
+
+        $versions = $canManage
+            ? $sop->versions
+            : $sop->versions->where('status', 'published')->values();
 
         $locale = $request->attributes->get('locale', 'id');
 
@@ -119,7 +170,7 @@ class SopController extends Controller
                 'is_mandatory' => $sop->is_mandatory,
                 'requires_assessment' => $sop->requires_assessment,
                 'linked_assessment_id' => $sop->linked_assessment_id,
-                'versions' => $sop->versions->map(fn (SopVersion $v) => $this->versionPayload($v)),
+                'versions' => $versions->map(fn (SopVersion $v) => $this->versionPayload($v)),
                 'created_at' => $sop->created_at?->toISOString(),
                 'updated_at' => $sop->updated_at?->toISOString(),
             ],
@@ -135,6 +186,15 @@ class SopController extends Controller
         $validated = $this->validatePayload($request, true);
 
         $sop = $this->service->createSop($validated, $request->file('file'), $request->user());
+
+        $requestedStatus = $request->input('status');
+        if (in_array($requestedStatus, ['active', 'published'], true)) {
+            $version = $sop->versions->first();
+            if ($version) {
+                $this->service->publish($version, $request->user(), true);
+                $sop->refresh()->load('versions.targets');
+            }
+        }
 
         return response()->json([
             'data' => [
@@ -165,6 +225,7 @@ class SopController extends Controller
             'is_mandatory' => ['sometimes', 'boolean'],
             'requires_assessment' => ['sometimes', 'boolean'],
             'linked_assessment_id' => ['sometimes', 'nullable', 'uuid', 'exists:assessments,id'],
+            'status' => ['sometimes', 'in:draft,active,archived'],
         ]);
 
         if (isset($validated['category_code'])) {
@@ -172,10 +233,30 @@ class SopController extends Controller
             unset($validated['category_code']);
         }
 
-        $old = $sop->only(array_keys($validated));
-        $sop->update($validated);
+        $newStatus = $validated['status'] ?? null;
+        unset($validated['status']);
 
-        app(\App\Services\Audit\AuditLogger::class)->record('sop', 'sop_updated', 'sop', $sop->id, $old, $validated);
+        $old = $sop->only([...array_keys($validated), 'status']);
+        if ($validated !== []) {
+            $sop->update($validated);
+        }
+
+        if ($newStatus && $newStatus !== $sop->status) {
+            if ($newStatus === 'active') {
+                $latest = $sop->versions()->orderByDesc('version_number')->first();
+                if ($latest && $latest->status !== 'published') {
+                    $this->service->publish($latest, $request->user(), true);
+                } else {
+                    $sop->update(['status' => 'active']);
+                }
+            } elseif ($newStatus === 'archived') {
+                $this->service->archive($sop, $request->user());
+            } else {
+                $sop->update(['status' => $newStatus]);
+            }
+        }
+
+        app(AuditLogger::class)->record('sop', 'sop_updated', 'sop', $sop->id, $old, [...$validated, 'status' => $sop->fresh()->status]);
 
         return response()->json([
             'data' => $sop->fresh(['category']),
@@ -293,6 +374,10 @@ class SopController extends Controller
     {
         $version = $this->versionOrFail($id, $versionId);
 
+        if (! $this->canManageSop($request) && $version->status !== 'published') {
+            abort(403, __('api.forbidden'));
+        }
+
         if (! Storage::disk('local')->exists($version->file_storage_key)) {
             abort(409, __('api.sop.file_missing'));
         }
@@ -302,9 +387,16 @@ class SopController extends Controller
             'versionId' => $version->id,
         ]);
 
+        $downloadUrl = URL::temporarySignedRoute('sops.file', now()->addMinutes(5), [
+            'id' => $version->sop_id,
+            'versionId' => $version->id,
+            'download' => 1,
+        ]);
+
         return response()->json([
             'data' => [
                 'url' => $url,
+                'download_url' => $downloadUrl,
                 'file_checksum' => $version->file_checksum,
                 'version_number' => $version->version_number,
                 'expires_in' => 300,
@@ -320,12 +412,33 @@ class SopController extends Controller
     {
         abort_unless($request->hasValidSignature(), 403, __('api.forbidden'));
 
-        $version = SopVersion::where('sop_id', $id)->find($versionId);
+        $version = SopVersion::with('sop')->where('sop_id', $id)->find($versionId);
         if (! $version || ! Storage::disk('local')->exists($version->file_storage_key)) {
             abort(404, __('api.sop.file_missing'));
         }
 
-        return Storage::disk('local')->download($version->file_storage_key, "{$version->sop->sop_code}-v{$version->version_number}.pdf");
+        $filename = "{$version->sop->sop_code}-v{$version->version_number}.pdf";
+
+        if ($request->boolean('download')) {
+            return Storage::disk('local')->download($version->file_storage_key, $filename);
+        }
+
+        return response()->file(Storage::disk('local')->path($version->file_storage_key), [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$filename}\"",
+        ]);
+    }
+
+    private function canManageSop(Request $request): bool
+    {
+        $user = $request->user();
+        if (! $user) {
+            return false;
+        }
+
+        return $user->roles()
+            ->whereHas('permissions', fn ($q) => $q->where('code', 'sop.manage'))
+            ->exists();
     }
 
     private function validatePayload(Request $request, bool $creating): array
@@ -341,6 +454,7 @@ class SopController extends Controller
             'effective_date' => ['required', 'date'],
             'review_due_date' => ['nullable', 'date', 'after:effective_date'],
             'change_summary' => ['nullable', 'string', 'max:2000'],
+            'status' => ['sometimes', 'in:draft,active,published'],
             'file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
             'targets' => [$creating ? 'required' : 'sometimes', 'array', 'min:1'],
             'targets.*.target_type' => ['required_with:targets', 'in:all,department,position,employee'],

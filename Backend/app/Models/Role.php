@@ -10,11 +10,13 @@ class Role extends Model
     use HasFactory;
 
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = [
         'code',
         'name',
+        'description',
         'default_scope',
     ];
 

@@ -10,13 +10,22 @@ class LearningMaterial extends Model
     use HasFactory;
 
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = [
+        'id',
         'lesson_id',
-        'storage_key',
+        'language_code',
+        'file_name',
+        'original_name',
         'mime_type',
         'file_size',
+        'file_size_bytes',
+        'storage_key',
+        'external_url',
+        'thumbnail_url',
+        'duration_seconds',
         'sequence_order',
     ];
 
@@ -24,6 +33,9 @@ class LearningMaterial extends Model
     {
         return [
             'file_size' => 'integer',
+            'file_size_bytes' => 'integer',
+            'duration_seconds' => 'integer',
+            'sequence_order' => 'integer',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];

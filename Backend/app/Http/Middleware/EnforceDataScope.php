@@ -16,7 +16,7 @@ class EnforceDataScope
      */
     protected array $roleScopes = [
         'superadmin' => 'global',
-        'hr' => 'department',
+        'hr' => 'global',
         'manager' => 'team',
         'employee' => 'personal',
     ];
@@ -82,13 +82,21 @@ class EnforceDataScope
             ],
             'department' => [
                 'type' => 'department',
-                'departmentIds' => $userRoles
-                    ->where('pivot.scope_type', 'department')
-                    ->pluck('pivot.scope_department_id')
-                    ->filter()
-                    ->unique()
-                    ->values()
-                    ->all(),
+                'departmentIds' => (function () use ($userRoles, $user) {
+                    $ids = $userRoles
+                        ->where('pivot.scope_type', 'department')
+                        ->pluck('pivot.scope_department_id')
+                        ->filter()
+                        ->unique()
+                        ->values()
+                        ->all();
+
+                    if ($ids === [] && $user->employee?->department_id) {
+                        return [$user->employee->department_id];
+                    }
+
+                    return $ids;
+                })(),
                 'employeeId' => null,
             ],
             'team' => [

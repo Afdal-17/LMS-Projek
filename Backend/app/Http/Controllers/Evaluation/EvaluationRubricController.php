@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Evaluation;
 
 use App\Http\Controllers\Controller;
 use App\Models\EvaluationRubric;
+use App\Services\Audit\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -59,12 +60,12 @@ class EvaluationRubricController extends Controller
                 'id' => (string) Str::uuid(),
                 'competency_id' => $validated['competency_id'],
                 'title_id' => $validated['title_id'],
-                'title_en' => $validated['title_en'] ?? null,
+                'title_en' => $validated['title_en'] ?? $validated['title_id'],
                 'criteria_definitions' => $validated['criteria_definitions'] ?? null,
                 'is_active' => $validated['is_active'] ?? true,
             ]);
 
-            app(\App\Services\Audit\AuditLogger::class)->record(
+            app(AuditLogger::class)->record(
                 'evaluation_rubric', 'evaluation_rubric_created', 'evaluation_rubric', $rubric->id, null, $validated
             );
 
@@ -109,7 +110,7 @@ class EvaluationRubricController extends Controller
         $old = $rubric->only(array_keys($validated));
         $rubric->update($validated);
 
-        app(\App\Services\Audit\AuditLogger::class)->record(
+        app(AuditLogger::class)->record(
             'evaluation_rubric', 'evaluation_rubric_updated', 'evaluation_rubric', $id, $old, $validated
         );
 
@@ -129,7 +130,7 @@ class EvaluationRubricController extends Controller
 
         $rubric->delete();
 
-        app(\App\Services\Audit\AuditLogger::class)->record(
+        app(AuditLogger::class)->record(
             'evaluation_rubric', 'evaluation_rubric_deleted', 'evaluation_rubric', $id, null, null
         );
 

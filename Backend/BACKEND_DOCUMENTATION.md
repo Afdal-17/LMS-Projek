@@ -4,7 +4,7 @@
 **Backend:** Laravel 13 (PHP 8.5) + PostgreSQL 16.16  
 **Branch:** `backend-dev`  
 **Database:** `lms` @ `127.0.0.1:5433` (PostgreSQL portable)  
-**Auth:** Laravel Sanctum  
+**Auth:** Session & Cookie-based (lihat §5.1)  
 **API Base Path:** `/api/v1`  
 **Status:** Active Development — siap untuk integrasi frontend
 
@@ -27,10 +27,10 @@ Tujuan utama backend:
 
 | Layer | Teknologi | Versi | Lokasi |
 |-------|-----------|-------|--------|
-| Language | PHP | 8.5 | `C:/tools/php85/php.exe` |
+| Language | PHP | 8.5 | `C:/xampp/php/php.exe` |
 | Framework | Laravel | 13.x | `Backend/` |
-| Database | PostgreSQL | 16.16 (portable) | `C:/tools/pgsql`, port 5433 |
-| Auth | Laravel Sanctum | — | `Backend/vendor/laravel/sanctum` |
+| Database | PostgreSQL / SQLite | 16.16 (port 5433) / SQLite | `Backend/.env` (`DB_CONNECTION`) |
+| Auth | Session & Cookie Auth | — | `Backend/bootstrap/app.php` (`StartSession` pada grup `api`) |
 | Cache/Queue | Database driver | — | `Backend/config/cache.php`, `queue.php` |
 | Localization | PHP lang files | — | `Backend/lang/id/`, `Backend/lang/en/` |
 | Testing | PHPUnit | — | `Backend/tests/` |
@@ -44,7 +44,8 @@ Tujuan utama backend:
 Backend/
 ├── app/
 │   ├── Console/Commands/
-│   │   └── ExpireCertificates.php
+│   │   ├── ExpireCertificates.php
+│   │   └── HrisAutoSync.php
 │   ├── Http/
 │   │   ├── Controllers/
 │   │   │   ├── Auth/AuthController.php
@@ -122,6 +123,10 @@ Backend/
 │   ├── Feature/
 │   │   ├── AssessmentTest.php
 │   │   ├── BackendIntegrityTest.php
+│   │   ├── CompetencyTest.php
+│   │   ├── CourseApiTest.php
+│   │   ├── DashboardEndpointsTest.php
+│   │   ├── SystemManagementTest.php
 │   │   └── ExampleTest.php
 │   └── Unit/
 │       └── ExampleTest.php
@@ -219,10 +224,9 @@ Semua tabel menggunakan **UUID** sebagai primary key dan **TIMESTAMPTZ** untuk t
 ## 5. 🔐 Authentication & RBAC
 
 ### 5.1 Authentication
-- Menggunakan **Laravel Sanctum** (Bearer Token)
-- Endpoint login: `POST /api/v1/auth/login`
-- Token disimpan di database (`personal_access_tokens`)
-- Header request: `Authorization: Bearer <token>`
+- Menggunakan **Session & Cookie-based Authentication** (middleware `EncryptCookies` + `StartSession` pada grup `api` di `bootstrap/app.php`)
+- Endpoint login: `POST /api/v1/auth/login` (mengembalikan `data.user` + cookie `laravel-session`)
+- Request terautentikasi dari browser/Next.js menggunakan `withCredentials: true` (via same-origin rewrite `/api/v1/*` → `http://127.0.0.1:8000/api/v1/*`)
 
 ### 5.2 Roles
 | Role | Kode | Akses |
@@ -256,7 +260,7 @@ Semua endpoint menggunakan prefix `/api/v1`.
 ### 6.1 Authentication
 | Method | Endpoint | Middleware | Deskripsi |
 |--------|----------|------------|-----------|
-| `POST` | `/auth/login` | — | Login, dapatkan token |
+| `POST` | `/auth/login` | — | Login, setel cookie sesi + `data.user` |
 | `POST` | `/auth/logout` | `auth` | Logout |
 | `GET` | `/users/me` | `auth` | Data user login |
 
@@ -264,14 +268,35 @@ Semua endpoint menggunakan prefix `/api/v1`.
 | Method | Endpoint | Middleware | Deskripsi |
 |--------|----------|------------|-----------|
 | `GET` | `/employees` | `auth`, `scope:personal` | List karyawan |
+| `POST` | `/employees` | `auth`, `permission:org.manage_employees` | Tambah karyawan manual |
+| `PATCH` | `/employees/{id}` | `auth`, `permission:org.manage_employees` | Ubah karyawan |
+| `DELETE` | `/employees/{id}` | `auth`, `permission:org.manage_employees` | Hapus karyawan (409 bila terikat SOP/penilaian) |
 | `GET` | `/departments` | `auth`, `scope:personal` | List departemen |
+| `POST` | `/departments` | `auth`, `permission:org.manage_departments` | Buat departemen (`external_hris_id` wajib) |
+| `PATCH` | `/departments/{id}` | `auth`, `permission:org.manage_departments` | Ubah departemen |
+| `DELETE` | `/departments/{id}` | `auth`, `permission:org.manage_departments` | Hapus departemen (409 bila masih terpakai) |
 | `GET` | `/positions` | `auth`, `scope:personal` | List jabatan |
+| `POST` | `/positions` | `auth`, `permission:org.manage_positions` | Buat jabatan (`external_hris_id` wajib) |
+| `PATCH` | `/positions/{id}` | `auth`, `permission:org.manage_positions` | Ubah jabatan |
+| `DELETE` | `/positions/{id}` | `auth`, `permission:org.manage_positions` | Hapus jabatan (409 bila masih terpakai) |
 
 ### 6.3 HRIS Integration
 | Method | Endpoint | Middleware | Deskripsi |
 |--------|----------|------------|-----------|
 | `POST` | `/hris/sync` | `auth`, `permission:hris.sync` | Sync data dari HRIS |
 | `GET` | `/hris/sync-logs` | `auth`, `permission:hris.view_logs` | Log sync |
+
+Selain sinkronisasi manual (push), tersedia **sinkronisasi terjadwal (auto-sync pull)** via perintah `hris:auto-sync` yang dievaluasi scheduler setiap menit. Pengaturannya di `system_settings`:
+
+| Key | Nilai | Fungsi |
+|-----|-------|--------|
+| `hris_auto_sync` | `true` / `false` | Sakelar aktif (default nonaktif) |
+| `hris_schedule` | `HH:MM` | Jam eksekusi harian |
+| `hris_timezone` | zona waktu | Zona jadwal (default `Asia/Jakarta`) |
+| `hris_api_url` | URL | Endpoint feed HRIS (wajib bila aktif) |
+| `hris_api_key` | teks | Dikirim sebagai `Authorization: Bearer` |
+
+Feed ditarik lalu disinkronkan lewat pipeline `HrisSyncService` yang sama dengan sinkronisasi manual (`trigger_type=scheduled` di `hris_sync_logs`). Feed kosong/gagal dianggap batal — dicatat sebagai log `failed` dan **tidak** menjalankan rekonsiliasi.
 
 ### 6.4 Certification
 | Method | Endpoint | Middleware | Deskripsi |
@@ -299,6 +324,7 @@ Semua endpoint menggunakan prefix `/api/v1`.
 | Method | Endpoint | Middleware | Deskripsi |
 |--------|----------|------------|-----------|
 | `GET` | `/sops` | `auth`, `permission:sop.view` | Daftar SOP |
+| `GET` | `/sop-categories` | `auth`, `permission:sop.view` | Daftar kategori SOP (kode, nama, risiko, jumlah SOP) |
 | `POST` | `/sops` | `auth`, `permission:sop.manage` | Buat SOP |
 | `GET` | `/sops/{id}` | `auth`, `permission:sop.view` | Detail SOP |
 | `PATCH` | `/sops/{id}` | `auth`, `permission:sop.manage` | Edit SOP |
@@ -326,6 +352,39 @@ Semua endpoint menggunakan prefix `/api/v1`.
 | `POST` | `/assessments/{id}/start` | `auth`, `scope:personal` | Mulai attempt |
 | `GET` | `/assessments/{id}/attempts` | `auth`, `scope:personal` | History attempt |
 | `POST` | `/assessment-attempts/{attemptId}/submit` | `auth`, `scope:personal` | Submit jawaban |
+
+### 6.10 System: Users, Roles & Permissions
+| Method | Endpoint | Middleware | Deskripsi |
+|--------|----------|------------|-----------|
+| `GET` | `/users` | `auth`, `permission:system.users` | Daftar akun + peran (paginated) |
+| `POST` | `/users` | `auth`, `permission:system.users` | Buat akun + tentukan peran |
+| `PATCH` | `/users/{id}` | `auth`, `permission:system.users` | Ubah akun (email, password, bahasa, status, peran) |
+| `POST` | `/users/{id}/toggle-status` | `auth`, `permission:system.users` | Aktifkan / nonaktifkan akun |
+| `GET` | `/roles` | `auth`, `permission:system.roles_permissions` | Daftar peran + permission |
+| `POST` | `/roles` | `auth`, `permission:system.roles_permissions` | Buat peran (slug `code` otomatis) |
+| `GET` | `/permissions` | `auth`, `permission:system.roles_permissions` | Daftar seluruh permission |
+
+### 6.11 System Settings
+| Method | Endpoint | Middleware | Deskripsi |
+|--------|----------|------------|-----------|
+| `GET` | `/system-settings` | `auth`, `permission:system.settings` | Daftar pengaturan sistem |
+| `PUT` | `/system-settings/{key}` | `auth`, `permission:system.settings` | Ubah / buat satu pengaturan |
+
+### 6.12 HRIS Field Mapping
+| Method | Endpoint | Middleware | Deskripsi |
+|--------|----------|------------|-----------|
+| `GET` | `/hris/field-mappings` | `auth`, `permission:hris.view_logs` | Daftar pemetaan field |
+| `POST` | `/hris/field-mappings` | `auth`, `permission:hris.sync` | Tambah pemetaan |
+| `PATCH` | `/hris/field-mappings/{id}` | `auth`, `permission:hris.sync` | Ubah pemetaan |
+| `DELETE` | `/hris/field-mappings/{id}` | `auth`, `permission:hris.sync` | Hapus pemetaan |
+
+### 6.13 Certificate Templates
+| Method | Endpoint | Middleware | Deskripsi |
+|--------|----------|------------|-----------|
+| `GET` | `/certificate-templates` | `auth`, `permission:certificate.manage` | Daftar template sertifikat |
+| `POST` | `/certificate-templates` | `auth`, `permission:certificate.manage` | Buat template |
+| `PATCH` | `/certificate-templates/{id}` | `auth`, `permission:certificate.manage` | Ubah template |
+| `DELETE` | `/certificate-templates/{id}` | `auth`, `permission:certificate.manage` | Hapus template (409 bila sudah dipakai) |
 
 ---
 
@@ -375,14 +434,18 @@ Middleware `SetLocale` mengatur locale berdasarkan request.
 
 ```bash
 cd "C:/Users/Sechio/Documents/LMS/LMS-Projek/Backend"
-C:/tools/php85/php.exe artisan test
+C:/xampp/php/php.exe artisan test
 ```
 
-Hasil terakhir: **7 tests, 21 assertions, semua passed (100%).**
+Hasil terakhir: **28 tests, 163 assertions, semua passed (100%).**
 
 Test yang ada:
 - `tests/Feature/AssessmentTest.php` — Assessment flow (start & submit)
 - `tests/Feature/BackendIntegrityTest.php` — DB koneksi, tabel inti, `/users/me`, `/sops`
+- `tests/Feature/CompetencyTest.php` — CRUD kompetensi, level, & gap analysis
+- `tests/Feature/CourseApiTest.php` — Course, lesson, & materi
+- `tests/Feature/DashboardEndpointsTest.php` — Dashboard per role, history, assessment-results, SOP compliance, CRUD course/assessment
+- `tests/Feature/SystemManagementTest.php` — Users/roles, HRIS mapping, departemen & jabatan
 - `tests/Feature/ExampleTest.php` — Contoh test Laravel
 - `tests/Unit/ExampleTest.php` — Contoh unit test
 
@@ -391,26 +454,34 @@ Test yang ada:
 ## 10. 🚀 Menjalankan Backend (Development LAN)
 
 ### Prasyarat
-- PHP 8.5 terpasang di `C:/tools/php85/php.exe`
+- PHP 8.5 terpasang di `C:/xampp/php/php.exe`
 - PostgreSQL 16.16 portable aktif di port `5433`
 - Database `lms` sudah dibuat
 - Composer dependencies sudah di-install (`vendor/` ada)
 
 ### Langkah
-1. Pastikan `.env` sudah dikonfigurasi (DB connection `pgsql`, port `5433`, DB `lms`)
+1. Pastikan `.env` sudah dikonfigurasi (template default `sqlite`; untuk PostgreSQL portable sesuaikan `DB_CONNECTION=pgsql`, port `5433`, DB `lms`)
 2. Jalankan migrasi & seeder (jika belum):
    ```bash
-   C:/tools/php85/php.exe artisan migrate --force
-   C:/tools/php85/php.exe artisan db:seed --force
+   C:/xampp/php/php.exe artisan migrate --force
+   C:/xampp/php/php.exe artisan db:seed --force
    ```
 3. Jalankan development server di LAN:
    ```bash
-   C:/tools/php85/php.exe artisan serve --host=0.0.0.0 --port=8000
+   C:/xampp/php/php.exe artisan serve --host=0.0.0.0 --port=8000
    ```
 4. Buka port 8000 di Windows Firewall (PowerShell Admin):
    ```powershell
    netsh advfirewall firewall add rule name="LMS Backend API" dir=in action=allow protocol=TCP localport=8000
    ```
+5. Jalankan **worker queue** & **scheduler** (diperlukan agar `POST /hris/sync` diproses dan auto-sync HRIS + `certificates:expire` berjalan):
+   ```bash
+   C:/xampp/php/php.exe artisan queue:work --sleep=3
+   C:/xampp/php/php.exe artisan schedule:work
+   ```
+   Cara mudah: jalankan sekali `Backend/start-workers.bat` (kedua proses terbuka diminimalkan). Agar otomatis setiap login Windows, salin/tautkan bat tersebut ke folder Startup (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`) — sudah terpasang di mesin ini sebagai `lms-workers.bat`.
+
+> Tanpa worker queue, `POST /hris/sync` tetap membalas `202 queued` tetapi job tidak diproses dan `hris_sync_logs` tidak bertambah.
 
 ### Akses dari Teman Frontend
 ```
@@ -422,7 +493,7 @@ http://192.168.102.34:8000/api/v1
 
 ## 11. 🔒 Keamanan
 
-- **CORS:** Diaktifkan untuk semua origin (`*`) selama development (`config/cors.php`)
+- **CORS:** Origin yang diizinkan `http://localhost:3000` & `http://127.0.0.1:3000` dengan `supports_credentials: true` (`config/cors.php`); lewat Next.js request memakai proxy same-origin sehingga CORS tidak terjadi
 - **Password:** Hash bcrypt (12 rounds)
 - **Signed URL:** File sertifikat & SOP menggunakan signed URL (expired)
 - **Audit Log:** Semua aksi sensitif dicatat di `audit_logs`
@@ -444,16 +515,17 @@ Jika ingin online 24 jam (Alwaysdata / VPS):
 
 ---
 
-## 13. 🔄 Sisa Modul yang Belum Punya Controller/API
+## 13. 🔄 Status Modul Lengkap
 
-Berdasarkan PRD v1.0 Bab 7, tabel dan model sudah ada, tapi **endpoint & controller belum dibuat**:
+Seluruh modul PRD v1.0 sudah memiliki **tabel, model, controller, dan endpoint API** di `routes/api.php`:
 
 | Modul | Tabel & Model | Status |
 |-------|--------------|--------|
-| Course & Content | `courses`, `lessons`, `learning_materials` | Model ada, controller BELUM ada |
-| Learning Path | `learning_paths`, `learning_assignments` | Model ada, controller BELUM ada |
-| Practical Evaluation | `practical_evaluations`, `evaluation_rubrics` | Model ada, controller BELUM ada |
-| Competency | `competencies`, `position_competencies` | Model ada, controller BELUM ada |
+| Course & Content | `courses`, `lessons`, `learning_materials`, `course_progress`, `lesson_progress` | Controller & API aktif |
+| Learning Path | `learning_paths`, `learning_path_items`, `learning_assignments` | Controller & API aktif |
+| Practical Evaluation | `practical_evaluations`, `evaluation_rubrics` | Controller & API aktif |
+| Competency | `competencies`, `competency_levels`, `position_competencies`, `employee_competencies` | Controller & API aktif |
+| System & Dashboard | `users`, `roles`, `permissions`, `system_settings`, `audit_logs` | Controller & API aktif |
 
 ---
 
@@ -462,7 +534,7 @@ Berdasarkan PRD v1.0 Bab 7, tabel dan model sudah ada, tapi **endpoint & control
 | File | Deskripsi |
 |------|-----------|
 | `routes/api.php` | Definisi semua endpoint API |
-| `config/database.php` | Konfigurasi PostgreSQL port 5433 |
+| `config/database.php` | Konfigurasi database (PostgreSQL/SQLite via `DB_CONNECTION`) |
 | `config/cors.php` | Konfigurasi CORS |
 | `.env.example` | Template variabel environment |
 | `BackendIntegrityTest.php` | Test integritas backend |

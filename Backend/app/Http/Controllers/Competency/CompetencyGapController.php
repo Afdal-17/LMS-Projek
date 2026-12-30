@@ -74,7 +74,23 @@ class CompetencyGapController extends Controller
             'position_id' => ['nullable', 'uuid'],
         ]);
 
+        $scope = $request->attributes->get('authorized_scope_type', 'personal');
+        $departmentIds = $request->attributes->get('authorized_department_ids', []);
+        $currentEmployeeId = $request->attributes->get('current_employee_id') ?? $request->user()?->employee?->id;
+
         $employeeQuery = Employee::query();
+        match ($scope) {
+            'global' => null,
+            'department' => $employeeQuery->whereIn('department_id', $departmentIds ?: ['00000000-0000-0000-0000-000000000000']),
+            'team' => $employeeQuery->whereIn('id', function ($q) use ($currentEmployeeId) {
+                $q->select('employee_id')
+                    ->from('employee_managers')
+                    ->where('manager_id', $currentEmployeeId)
+                    ->whereNull('effective_to');
+            }),
+            default => $employeeQuery->where('id', $currentEmployeeId ?? '00000000-0000-0000-0000-000000000000'),
+        };
+
         if (! empty($validated['department_id'])) {
             $employeeQuery->where('department_id', $validated['department_id']);
         }

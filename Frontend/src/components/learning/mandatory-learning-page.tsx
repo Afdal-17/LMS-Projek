@@ -1,150 +1,89 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { EmployeeShell } from "@/components/layout/employee-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
 import { Toast } from "@/components/ui/toast";
+import { EmptyState } from "@/components/ui/empty-error-state";
+import { courseService } from "@/lib/courseService";
+import { getApiErrorMessage } from "@/lib/api";
 
-const requiredLearning = {
-  id: [
-    {
-      title: "Keselamatan Kerja Dasar",
-      dueDate: "01 Des 2026",
-      recurrence: "Setiap tahun",
-      progress: 25,
-      status: "overdue",
-      action: "Lanjutkan",
-    },
-    {
-      title: "Penanganan Barang",
-      dueDate: "15 Des 2026",
-      recurrence: "Setiap tahun",
-      progress: 60,
-      status: "inProgress",
-      action: "Lanjutkan",
-    },
-    {
-      title: "Prosedur Tanggap Darurat",
-      dueDate: "20 Des 2026",
-      recurrence: "Setiap tahun",
-      progress: 0,
-      status: "inProgress",
-      action: "Mulai",
-    },
-    {
-      title: "Etika dan Kepatuhan",
-      dueDate: "30 Nov 2026",
-      recurrence: "Setiap 2 tahun",
-      progress: 100,
-      status: "complete",
-      action: "Lihat",
-    },
-    {
-      title: "Keamanan Data",
-      dueDate: "30 Nov 2026",
-      recurrence: "Setiap tahun",
-      progress: 100,
-      status: "complete",
-      action: "Lihat",
-    },
-  ],
-  en: [
-    {
-      title: "Workplace Safety Basics",
-      dueDate: "01 Dec 2026",
-      recurrence: "Annually",
-      progress: 25,
-      status: "overdue",
-      action: "Continue",
-    },
-    {
-      title: "Goods Handling",
-      dueDate: "15 Dec 2026",
-      recurrence: "Annually",
-      progress: 60,
-      status: "inProgress",
-      action: "Continue",
-    },
-    {
-      title: "Emergency Response Procedures",
-      dueDate: "20 Dec 2026",
-      recurrence: "Annually",
-      progress: 0,
-      status: "inProgress",
-      action: "Start",
-    },
-    {
-      title: "Ethics and Compliance",
-      dueDate: "30 Nov 2026",
-      recurrence: "Every 2 years",
-      progress: 100,
-      status: "complete",
-      action: "View",
-    },
-    {
-      title: "Data Security",
-      dueDate: "30 Nov 2026",
-      recurrence: "Annually",
-      progress: 100,
-      status: "complete",
-      action: "View",
-    },
-  ],
-} as const;
+interface MandatoryCourse {
+  id: string;
+  code: string;
+  title: string;
+  status: string;
+  lessons_count?: number;
+}
 
 const translations = {
   id: {
     pageTitle: "Pembelajaran Wajib",
     subtitle: "Pelatihan wajib yang harus Anda selesaikan.",
+    code: "Kode",
     title: "Judul",
-    dueDate: "Batas waktu",
-    recurrence: "Berlaku ulang",
+    lessons: "Modul",
     progress: "Progres",
     status: "Status",
     action: "Aksi",
-    overdue: "Terlambat",
     inProgress: "Berjalan",
     complete: "Selesai",
-    progressLabel: (title: string, value: number) =>
-      `Progres ${title}: ${value}%`,
-    unavailable: (title: string) =>
-      `Pembelajaran "${title}" belum terhubung ke layanan LMS.`,
-    closeNotice: "Tutup pemberitahuan",
-    close: "Tutup",
+    notStarted: "Belum mulai",
+    open: "Buka",
+    loading: "Memuat pelatihan wajib...",
+    empty: "Belum ada pelatihan wajib saat ini.",
+    loadFailed: "Gagal memuat pelatihan wajib.",
   },
   en: {
     pageTitle: "Mandatory Learning",
     subtitle: "Required training that you need to complete.",
+    code: "Code",
     title: "Title",
-    dueDate: "Due date",
-    recurrence: "Recurs",
+    lessons: "Modules",
     progress: "Progress",
     status: "Status",
     action: "Action",
-    overdue: "Overdue",
     inProgress: "In progress",
     complete: "Complete",
-    progressLabel: (title: string, value: number) =>
-      `${title} progress: ${value}%`,
-    unavailable: (title: string) =>
-      `"${title}" is not connected to the LMS yet.`,
-    closeNotice: "Close notification",
-    close: "Close",
+    notStarted: "Not started",
+    open: "Open",
+    loading: "Loading mandatory training...",
+    empty: "No mandatory training available right now.",
+    loadFailed: "Failed to load mandatory training.",
   },
 } as const;
 
-type LearningStatus = (typeof requiredLearning.id)[number]["status"];
-
 export default function MandatoryLearningPage() {
+  const router = useRouter();
   const { locale, setLocale } = useEmployeeLocale();
+  const [courses, setCourses] = useState<MandatoryCourse[]>([]);
+  const [progressMap, setProgressMap] = useState<Map<string, number>>(new Map());
+  const [loading, setLoading] = useState(true);
   const [actionNotice, setActionNotice] = useState("");
   const copy = translations[locale];
 
-  const statusLabel: Record<LearningStatus, string> = {
-    overdue: copy.overdue,
-    inProgress: copy.inProgress,
-    complete: copy.complete,
-  };
+  useEffect(() => {
+    setLoading(true);
+    Promise.all([
+      courseService.getCourses({ status: "published", mandatory: 1, per_page: 50 }),
+      courseService.getMyProgress().catch(() => ({ data: [] })),
+    ])
+      .then(([coursesRes, progRes]) => {
+        setCourses(coursesRes?.data ?? []);
+        const map = new Map<string, number>();
+        for (const p of progRes?.data ?? []) {
+          map.set(p.course_id, Math.round(Number(p.progress_percentage ?? 0)));
+        }
+        setProgressMap(map);
+      })
+      .catch((err) => {
+        setCourses([]);
+        setActionNotice(getApiErrorMessage(err, copy.loadFailed));
+      })
+      .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale]);
 
   return (
     <EmployeeShell
@@ -158,96 +97,74 @@ export default function MandatoryLearningPage() {
     >
       <p className="text-sm leading-5 text-text-secondary">{copy.subtitle}</p>
 
-      <div className="mt-7 overflow-x-auto">
-        <table className="w-full min-w-[900px] table-fixed border-collapse text-left">
-          <colgroup>
-            <col className="w-[31.5%]" />
-            <col className="w-[13.5%]" />
-            <col className="w-[13.5%]" />
-            <col className="w-[14%]" />
-            <col className="w-[14%]" />
-            <col className="w-[13.5%]" />
-          </colgroup>
-          <thead>
-            <tr className="border-b border-border-default text-sm text-text-secondary">
-              <th className="pb-3 font-normal">{copy.title}</th>
-              <th className="pb-3 font-normal">{copy.dueDate}</th>
-              <th className="pb-3 font-normal">{copy.recurrence}</th>
-              <th className="pb-3 font-normal">{copy.progress}</th>
-              <th className="pb-3 font-normal">{copy.status}</th>
-              <th className="pb-3 font-normal">{copy.action}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {requiredLearning[locale].map((learning) => (
-              <tr
-                className="h-20 border-b border-border-default"
-                key={learning.title}
-              >
-                <th className="pr-4 text-sm font-normal text-text-primary">
-                  {learning.title}
-                </th>
-                <td className="text-sm text-text-primary">
-                  {learning.dueDate}
-                </td>
-                <td className="text-sm text-text-primary">
-                  {learning.recurrence}
-                </td>
-                <td className="pr-5">
-                  <div
-                    aria-label={copy.progressLabel(
-                      learning.title,
-                      learning.progress,
-                    )}
-                    aria-valuemax={100}
-                    aria-valuemin={0}
-                    aria-valuenow={learning.progress}
-                    className="w-full"
-                    role="progressbar"
-                  >
-                    <span className="mb-1 block text-xs leading-[18px] text-text-secondary">
-                      {learning.progress}%
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="block h-1 w-full bg-[#E5E7EB]"
-                    >
-                      <span
-                        className="block h-full bg-brand-navy"
-                        style={{ width: `${learning.progress}%` }}
-                      />
-                    </span>
-                  </div>
-                </td>
-                <td>
-                  <span
-                    className={`inline-flex min-w-[76px] justify-center rounded-sm px-2 py-1 text-xs leading-[18px] ${
-                      learning.status === "overdue"
-                        ? "bg-[#FEE2E2] text-[#B91C1C]"
-                        : learning.status === "complete"
-                          ? "bg-[#DCFCE7] text-[#15803D]"
-                          : "bg-[#F3F4F6] text-text-secondary"
-                    }`}
-                  >
-                    {statusLabel[learning.status]}
-                  </span>
-                </td>
-                <td>
-                  <button
-                    className="text-sm text-action-link hover:underline"
-                    onClick={() =>
-                      setActionNotice(copy.unavailable(learning.title))
-                    }
-                    type="button"
-                  >
-                    {learning.action}
-                  </button>
-                </td>
+      {loading ? (
+        <p className="mt-7 text-sm text-text-secondary">{copy.loading}</p>
+      ) : courses.length === 0 ? (
+        <div className="mt-7">
+          <EmptyState message={copy.empty} />
+        </div>
+      ) : (
+        <div className="mt-7 overflow-x-auto">
+          <table className="w-full min-w-[820px] table-fixed border-collapse text-left">
+            <colgroup>
+              <col className="w-[14%]" />
+              <col className="w-[34%]" />
+              <col className="w-[10%]" />
+              <col className="w-[16%]" />
+              <col className="w-[14%]" />
+              <col className="w-[12%]" />
+            </colgroup>
+            <thead>
+              <tr className="border-b border-border-default text-sm text-text-secondary">
+                <th className="pb-3 font-normal">{copy.code}</th>
+                <th className="pb-3 font-normal">{copy.title}</th>
+                <th className="pb-3 font-normal">{copy.lessons}</th>
+                <th className="pb-3 font-normal">{copy.progress}</th>
+                <th className="pb-3 font-normal">{copy.status}</th>
+                <th className="pb-3 font-normal">{copy.action}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {courses.map((course) => {
+                const pct = progressMap.get(course.id) ?? 0;
+                const statusLabel =
+                  pct >= 100 ? copy.complete : pct > 0 ? copy.inProgress : copy.notStarted;
+                return (
+                  <tr className="h-20 border-b border-border-default" key={course.id}>
+                    <td className="text-sm text-text-secondary">{course.code}</td>
+                    <th className="pr-4 text-sm font-normal text-text-primary">{course.title}</th>
+                    <td className="text-sm text-text-primary">{course.lessons_count ?? 0}</td>
+                    <td className="pr-5">
+                      <span className="mb-1 block text-xs text-text-secondary">{pct}%</span>
+                      <span className="block h-1 w-full bg-[#E5E7EB]">
+                        <span className="block h-full bg-brand-navy" style={{ width: `${pct}%` }} />
+                      </span>
+                    </td>
+                    <td>
+                      <span
+                        className={`inline-flex min-w-[76px] justify-center rounded-sm px-2 py-1 text-xs ${
+                          pct >= 100 ? "bg-[#DCFCE7] text-[#15803D]" : "bg-[#F3F4F6] text-text-secondary"
+                        }`}
+                      >
+                        {statusLabel}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        className="text-sm text-action-link hover:underline"
+                        onClick={() => router.push(`/learning?course_id=${course.id}`)}
+                        type="button"
+                      >
+                        {copy.open}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {actionNotice && <Toast message={actionNotice} type="warning" onClose={() => setActionNotice("")} />}
     </EmployeeShell>

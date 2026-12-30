@@ -10,16 +10,14 @@ class Course extends Model
     use HasFactory;
 
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = [
         'id',
         'code',
-        'title_id',
-        'title_en',
-        'description_id',
-        'description_en',
         'is_mandatory',
+        'estimated_duration_minutes',
         'status',
         'created_by',
     ];

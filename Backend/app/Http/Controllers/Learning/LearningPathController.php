@@ -4,7 +4,8 @@ namespace App\Http\Controllers\Learning;
 
 use App\Http\Controllers\Controller;
 use App\Models\LearningPath;
-use App\Models\LearningPathTranslation;
+use App\Models\LearningPathItem;
+use App\Services\Audit\AuditLogger;
 use App\Support\Localized;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,21 +18,45 @@ class LearningPathController extends Controller
     {
         $validated = $request->validate([
             'is_active' => ['nullable', 'boolean'],
+            'is_mandatory' => ['nullable', 'boolean'],
             'q' => ['nullable', 'string', 'max:100'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         $locale = $request->attributes->get('locale', 'id');
 
-        $query = LearningPath::with(['targetDepartment', 'targetPosition', 'translations'])
+        $query = LearningPath::with(['targetDepartment', 'targetPosition'])
             ->orderBy('created_at', 'desc');
+
+        $user = $request->user();
+        $canManage = $user && $user->roles()->whereIn('code', ['superadmin', 'hr', 'manager'])->exists();
+        if (! $canManage && $user) {
+            $employee = $user->employee()->first();
+            $query->where(function ($q) use ($employee) {
+                $q->where('target_rule_type', 'all')
+                    ->orWhereNull('target_rule_type');
+                if ($employee) {
+                    if ($employee->department_id) {
+                        $q->orWhere('target_department_id', $employee->department_id);
+                    }
+                    if ($employee->position_id) {
+                        $q->orWhere('target_position_id', $employee->position_id);
+                    }
+                    $q->orWhereHas('assignments', fn ($aq) => $aq->where('employee_id', $employee->id));
+                }
+            });
+        }
 
         if (isset($validated['is_active'])) {
             $query->where('is_active', $validated['is_active']);
         }
 
+        if (isset($validated['is_mandatory'])) {
+            $query->where('is_mandatory', filter_var($validated['is_mandatory'], FILTER_VALIDATE_BOOLEAN));
+        }
+
         if (! empty($validated['q'])) {
-            $term = '%' . $validated['q'] . '%';
+            $term = '%'.$validated['q'].'%';
             $query->where(fn ($q) => $q
                 ->where('code', 'like', $term)
                 ->orWhere('title_id', 'like', $term)
@@ -49,9 +74,12 @@ class LearningPathController extends Controller
             'description' => Localized::pick($path, 'description', $locale),
             'target_rule_type' => $path->target_rule_type,
             'target_department_id' => $path->target_department_id,
+            'target_department_name' => $path->targetDepartment ? Localized::pick($path->targetDepartment, 'name', $locale) : null,
             'target_position_id' => $path->target_position_id,
+            'target_position_name' => $path->targetPosition ? Localized::pick($path->targetPosition, 'name', $locale) : null,
             'default_due_days' => $path->default_due_days,
             'renewal_interval_months' => $path->renewal_interval_months,
+            'is_mandatory' => $path->is_mandatory,
             'is_active' => $path->is_active,
             'items_count' => $path->items()->count(),
             'assignments_count' => $path->assignments()->count(),
@@ -74,7 +102,7 @@ class LearningPathController extends Controller
     /** GET /api/v1/learning-paths/{id} — detail learning path dengan items. */
     public function show(Request $request, string $id)
     {
-        $path = LearningPath::with(['targetDepartment', 'targetPosition', 'translations', 'items'])->find($id);
+        $path = LearningPath::with(['targetDepartment', 'targetPosition', 'items'])->find($id);
         if (! $path) {
             return $this->error('LEARNING_PATH_NOT_FOUND', __('api.learning_path.not_found'), 404);
         }
@@ -91,11 +119,14 @@ class LearningPathController extends Controller
                 'description' => Localized::pick($path, 'description', $locale),
                 'target_rule_type' => $path->target_rule_type,
                 'target_department_id' => $path->target_department_id,
+                'target_department_name' => $path->targetDepartment ? Localized::pick($path->targetDepartment, 'name', $locale) : null,
                 'target_position_id' => $path->target_position_id,
+                'target_position_name' => $path->targetPosition ? Localized::pick($path->targetPosition, 'name', $locale) : null,
                 'default_due_days' => $path->default_due_days,
                 'renewal_interval_months' => $path->renewal_interval_months,
+                'is_mandatory' => $path->is_mandatory,
                 'is_active' => $path->is_active,
-                'items' => $path->items->map(fn (\App\Models\LearningPathItem $item) => [
+                'items' => $path->items->map(fn (LearningPathItem $item) => [
                     'id' => $item->id,
                     'sequence_order' => $item->sequence_order,
                     'item_type' => $item->item_type,
@@ -119,55 +150,44 @@ class LearningPathController extends Controller
             'title_en' => ['nullable', 'string', 'max:255'],
             'description_id' => ['nullable', 'string'],
             'description_en' => ['nullable', 'string'],
-            'target_rule_type' => ['nullable', 'in:all,department,position,individual'],
+            'target_rule_type' => ['nullable', 'in:all,department,position,employee,individual'],
             'target_department_id' => ['nullable', 'uuid'],
             'target_position_id' => ['nullable', 'uuid'],
             'default_due_days' => ['nullable', 'integer', 'min:0'],
             'renewal_interval_months' => ['nullable', 'integer', 'min:0'],
+            'is_mandatory' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
         return DB::transaction(function () use ($validated, $request) {
             $pathId = (string) Str::uuid();
+            $targetType = $validated['target_rule_type'] ?? 'all';
+            if ($targetType === 'individual') {
+                $targetType = 'employee';
+            }
+
             $path = LearningPath::create([
                 'id' => $pathId,
                 'code' => $validated['code'],
                 'title_id' => $validated['title_id'],
-                'title_en' => $validated['title_en'] ?? null,
+                'title_en' => $validated['title_en'] ?? $validated['title_id'],
                 'description_id' => $validated['description_id'] ?? null,
                 'description_en' => $validated['description_en'] ?? null,
-                'target_rule_type' => $validated['target_rule_type'] ?? 'all',
+                'target_rule_type' => $targetType,
                 'target_department_id' => $validated['target_department_id'] ?? null,
                 'target_position_id' => $validated['target_position_id'] ?? null,
-                'default_due_days' => $validated['default_due_days'] ?? null,
+                'default_due_days' => $validated['default_due_days'] ?? 30,
                 'renewal_interval_months' => $validated['renewal_interval_months'] ?? null,
+                'is_mandatory' => $validated['is_mandatory'] ?? false,
                 'is_active' => $validated['is_active'] ?? true,
             ]);
 
-            LearningPathTranslation::create([
-                'id' => (string) Str::uuid(),
-                'learning_path_id' => $pathId,
-                'language_code' => 'id',
-                'title' => $validated['title_id'],
-                'description' => $validated['description_id'] ?? null,
-            ]);
-
-            if ($validated['title_en']) {
-                LearningPathTranslation::create([
-                    'id' => (string) Str::uuid(),
-                    'learning_path_id' => $pathId,
-                    'language_code' => 'en',
-                    'title' => $validated['title_en'],
-                    'description' => $validated['description_en'] ?? null,
-                ]);
-            }
-
-            app(\App\Services\Audit\AuditLogger::class)->record(
+            app(AuditLogger::class)->record(
                 'learning_path', 'learning_path_created', 'learning_path', $pathId, null, $validated
             );
 
             return response()->json([
-                'data' => $path->fresh(['translations']),
+                'data' => $path->fresh(['targetDepartment', 'targetPosition']),
                 'meta' => ['timestamp' => now()->toISOString(), 'locale' => $request->attributes->get('locale', 'id')],
             ], 201);
         });
@@ -183,46 +203,31 @@ class LearningPathController extends Controller
 
         $validated = $request->validate([
             'title_id' => ['sometimes', 'string', 'max:255'],
-            'title_en' => ['sometimes', 'string', 'max:255'],
-            'description_id' => ['sometimes', 'string'],
-            'description_en' => ['sometimes', 'string'],
-            'target_rule_type' => ['sometimes', 'in:all,department,position,individual'],
+            'title_en' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'description_id' => ['sometimes', 'nullable', 'string'],
+            'description_en' => ['sometimes', 'nullable', 'string'],
+            'target_rule_type' => ['sometimes', 'in:all,department,position,employee,individual'],
             'target_department_id' => ['sometimes', 'nullable', 'uuid'],
             'target_position_id' => ['sometimes', 'nullable', 'uuid'],
             'default_due_days' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'renewal_interval_months' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'is_mandatory' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
+
+        if (($validated['target_rule_type'] ?? null) === 'individual') {
+            $validated['target_rule_type'] = 'employee';
+        }
 
         $old = $path->only(array_keys($validated));
         $path->update($validated);
 
-        // Sync terjemahan
-        if (isset($validated['title_id']) || isset($validated['description_id'])) {
-            $trId = \App\Models\LearningPathTranslation::where('learning_path_id', $id)->where('language_code', 'id')->first();
-            if ($trId) {
-                $trId->update([
-                    'title' => $validated['title_id'] ?? $trId->title,
-                    'description' => $validated['description_id'] ?? $trId->description,
-                ]);
-            }
-        }
-        if (isset($validated['title_en']) || isset($validated['description_en'])) {
-            $trEn = \App\Models\LearningPathTranslation::where('learning_path_id', $id)->where('language_code', 'en')->first();
-            if ($trEn) {
-                $trEn->update([
-                    'title' => $validated['title_en'] ?? $trEn->title,
-                    'description' => $validated['description_en'] ?? $trEn->description,
-                ]);
-            }
-        }
-
-        app(\App\Services\Audit\AuditLogger::class)->record(
+        app(AuditLogger::class)->record(
             'learning_path', 'learning_path_updated', 'learning_path', $id, $old, $validated
         );
 
         return response()->json([
-            'data' => $path->fresh(['translations']),
+            'data' => $path->fresh(['targetDepartment', 'targetPosition']),
             'meta' => ['timestamp' => now()->toISOString(), 'locale' => $request->attributes->get('locale', 'id')],
         ]);
     }
@@ -237,7 +242,7 @@ class LearningPathController extends Controller
 
         $path->update(['is_active' => true]);
 
-        app(\App\Services\Audit\AuditLogger::class)->record(
+        app(AuditLogger::class)->record(
             'learning_path', 'learning_path_activated', 'learning_path', $id, ['is_active' => false], ['is_active' => true]
         );
 
@@ -257,7 +262,7 @@ class LearningPathController extends Controller
 
         $path->update(['is_active' => false]);
 
-        app(\App\Services\Audit\AuditLogger::class)->record(
+        app(AuditLogger::class)->record(
             'learning_path', 'learning_path_deactivated', 'learning_path', $id, ['is_active' => true], ['is_active' => false]
         );
 

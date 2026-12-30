@@ -3,6 +3,7 @@
 namespace App\Services\Reports;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -13,17 +14,21 @@ use Illuminate\Support\Str;
  */
 class ReportService
 {
-    public function __construct(private ScopeFilter $scope)
-    {
-    }
+    public function __construct(private ScopeFilter $scope) {}
 
     public function available(): array
     {
         return [
-            'certificate-validity',
-            'hris-sync-status',
-            'sop-acknowledgement',
+            'company-learning-overview',
             'employee-learning-history',
+            'department-learning-completion',
+            'sop-acknowledgement',
+            'assessment-results',
+            'practical-evaluation-results',
+            'competency-gap-analysis',
+            'certificate-validity',
+            'overdue-mandatory-learning',
+            'hris-sync-status',
         ];
     }
 
@@ -35,10 +40,16 @@ class ReportService
         abort_unless(in_array($report, $this->available(), true), 404, __('api.not_found'));
 
         return match ($report) {
-            'certificate-validity' => $this->certificateValidity($request, $locale),
-            'hris-sync-status' => $this->hrisSyncStatus($locale),
-            'sop-acknowledgement' => $this->sopAcknowledgement($request, $locale),
+            'company-learning-overview' => $this->companyLearningOverview($request, $locale),
             'employee-learning-history' => $this->employeeLearningHistory($request, $locale),
+            'department-learning-completion' => $this->departmentLearningCompletion($request, $locale),
+            'sop-acknowledgement' => $this->sopAcknowledgement($request, $locale),
+            'assessment-results' => $this->assessmentResults($request, $locale),
+            'practical-evaluation-results' => $this->practicalEvaluationResults($request, $locale),
+            'competency-gap-analysis' => $this->competencyGapAnalysis($request, $locale),
+            'certificate-validity' => $this->certificateValidity($request, $locale),
+            'overdue-mandatory-learning' => $this->overdueMandatoryLearning($request, $locale),
+            'hris-sync-status' => $this->hrisSyncStatus($locale),
         };
     }
 
@@ -160,35 +171,287 @@ class ReportService
         return $this->result('employee-learning-history', $locale, $rows);
     }
 
+    private function companyLearningOverview(Request $request, string $locale): array
+    {
+        $query = DB::table('learning_assignments')
+            ->join('employees', 'employees.id', '=', 'learning_assignments.employee_id')
+            ->leftJoin('departments', 'departments.id', '=', 'employees.department_id');
+
+        $this->scope->apply($query, $request, 'learning_assignments.employee_id');
+
+        $stats = $query->selectRaw("
+            COALESCE(departments.name, '-') as department_name,
+            COUNT(DISTINCT employees.id) as active_employees,
+            COUNT(learning_assignments.id) as total_assignments,
+            SUM(CASE WHEN learning_assignments.status = 'completed' THEN 1 ELSE 0 END) as completed_count,
+            SUM(CASE WHEN learning_assignments.status = 'overdue' THEN 1 ELSE 0 END) as overdue_count
+        ")
+            ->groupBy('departments.name')
+            ->orderBy('departments.name')
+            ->get();
+
+        $rows = $stats->map(function ($row) {
+            $total = (int) $row->total_assignments;
+            $completed = (int) $row->completed_count;
+            $rate = $total > 0 ? round(($completed / $total) * 100, 1) : 0.0;
+
+            return [
+                $row->department_name,
+                (int) $row->active_employees,
+                $total,
+                $completed,
+                (int) $row->overdue_count,
+                $rate,
+            ];
+        })->all();
+
+        return $this->result('company-learning-overview', $locale, $rows);
+    }
+
+    private function departmentLearningCompletion(Request $request, string $locale): array
+    {
+        $query = DB::table('departments')
+            ->leftJoin('employees', 'employees.department_id', '=', 'departments.id')
+            ->leftJoin('learning_assignments', 'learning_assignments.employee_id', '=', 'employees.id');
+
+        $scope = $request->attributes->get('authorized_scope_type', 'personal');
+        $departmentIds = $request->attributes->get('authorized_department_ids', []);
+        $employeeId = $request->attributes->get('current_employee_id');
+
+        if ($scope === 'department') {
+            $query->whereIn('departments.id', $departmentIds);
+        } elseif ($scope === 'team' || $scope === 'personal') {
+            $query->where('employees.id', $employeeId);
+        }
+
+        $rows = $query->selectRaw("
+            departments.code as department_code,
+            departments.name as department_name,
+            COUNT(learning_assignments.id) as total_assignments,
+            SUM(CASE WHEN learning_assignments.status = 'completed' THEN 1 ELSE 0 END) as completed_count,
+            SUM(CASE WHEN learning_assignments.status = 'overdue' THEN 1 ELSE 0 END) as overdue_count
+        ")
+            ->groupBy('departments.id', 'departments.code', 'departments.name')
+            ->orderBy('departments.name')
+            ->get()
+            ->map(function ($row) {
+                $total = (int) $row->total_assignments;
+                $completed = (int) $row->completed_count;
+                $rate = $total > 0 ? round(($completed / $total) * 100, 1) : 0.0;
+
+                return [
+                    $row->department_code,
+                    $row->department_name,
+                    $total,
+                    $completed,
+                    (int) $row->overdue_count,
+                    $rate,
+                ];
+            })->all();
+
+        return $this->result('department-learning-completion', $locale, $rows);
+    }
+
+    private function assessmentResults(Request $request, string $locale): array
+    {
+        $titleCol = $locale === 'en' ? 'assessments.title_en' : 'assessments.title_id';
+
+        $query = DB::table('assessment_attempts')
+            ->join('employees', 'employees.id', '=', 'assessment_attempts.employee_id')
+            ->join('assessments', 'assessments.id', '=', 'assessment_attempts.assessment_id')
+            ->select([
+                'employees.full_name',
+                'assessments.code as assessment_code',
+                $titleCol.' as assessment_title',
+                'assessment_attempts.attempt_number',
+                'assessment_attempts.score',
+                'assessment_attempts.passing_grade_snapshot',
+                'assessment_attempts.status',
+                'assessment_attempts.submitted_at',
+            ])
+            ->orderByDesc('assessment_attempts.submitted_at');
+
+        $this->scope->apply($query, $request, 'assessment_attempts.employee_id');
+
+        $rows = $query->get()->map(fn ($row) => [
+            $row->full_name,
+            $row->assessment_code,
+            $row->assessment_title,
+            (int) $row->attempt_number,
+            (float) $row->score,
+            (float) $row->passing_grade_snapshot,
+            $row->status,
+            $this->formatDate($row->submitted_at),
+        ])->all();
+
+        return $this->result('assessment-results', $locale, $rows);
+    }
+
+    private function practicalEvaluationResults(Request $request, string $locale): array
+    {
+        $rubricCol = $locale === 'en' ? 'evaluation_rubrics.title_en' : 'evaluation_rubrics.title_id';
+
+        $query = DB::table('practical_evaluations')
+            ->join('employees as emp', 'emp.id', '=', 'practical_evaluations.employee_id')
+            ->join('employees as eval', 'eval.id', '=', 'practical_evaluations.evaluator_employee_id')
+            ->join('evaluation_rubrics', 'evaluation_rubrics.id', '=', 'practical_evaluations.rubric_id')
+            ->select([
+                'emp.full_name as employee_name',
+                'eval.full_name as evaluator_name',
+                $rubricCol.' as rubric_title',
+                'practical_evaluations.overall_result',
+                'practical_evaluations.is_published_to_employee',
+                'practical_evaluations.submitted_at',
+            ])
+            ->orderByDesc('practical_evaluations.submitted_at');
+
+        $this->scope->apply($query, $request, 'practical_evaluations.employee_id');
+
+        $rows = $query->get()->map(fn ($row) => [
+            $row->employee_name,
+            $row->evaluator_name,
+            $row->rubric_title,
+            $row->overall_result,
+            $row->is_published_to_employee ? 'Yes' : 'No',
+            $this->formatDate($row->submitted_at),
+        ])->all();
+
+        return $this->result('practical-evaluation-results', $locale, $rows);
+    }
+
+    private function competencyGapAnalysis(Request $request, string $locale): array
+    {
+        $compCol = $locale === 'en' ? 'competencies.name_en' : 'competencies.name_id';
+
+        $query = DB::table('employees')
+            ->join('positions', 'positions.id', '=', 'employees.position_id')
+            ->join('position_competencies', 'position_competencies.position_id', '=', 'positions.id')
+            ->join('competencies', 'competencies.id', '=', 'position_competencies.competency_id')
+            ->join('competency_levels as req_lvl', 'req_lvl.id', '=', 'position_competencies.required_level_id')
+            ->leftJoin('employee_competencies', function ($join) {
+                $join->on('employee_competencies.employee_id', '=', 'employees.id')
+                    ->on('employee_competencies.competency_id', '=', 'competencies.id');
+            })
+            ->leftJoin('competency_levels as ach_lvl', 'ach_lvl.id', '=', 'employee_competencies.achieved_level_id')
+            ->select([
+                'employees.full_name',
+                'positions.name as position_name',
+                $compCol.' as competency_name',
+                'req_lvl.level_number as required_level',
+                DB::raw('COALESCE(ach_lvl.level_number, 0) as achieved_level'),
+            ])
+            ->orderBy('employees.full_name');
+
+        $this->scope->apply($query, $request, 'employees.id');
+
+        $rows = $query->get()->map(function ($row) {
+            $req = (int) $row->required_level;
+            $ach = (int) $row->achieved_level;
+
+            return [
+                $row->full_name,
+                $row->position_name,
+                $row->competency_name,
+                $req,
+                $ach,
+                max(0, $req - $ach),
+            ];
+        })->all();
+
+        return $this->result('competency-gap-analysis', $locale, $rows);
+    }
+
+    private function overdueMandatoryLearning(Request $request, string $locale): array
+    {
+        $query = DB::table('learning_assignments')
+            ->join('employees', 'employees.id', '=', 'learning_assignments.employee_id')
+            ->leftJoin('departments', 'departments.id', '=', 'employees.department_id')
+            ->where('learning_assignments.is_mandatory', true)
+            ->where(function ($q) {
+                $q->where('learning_assignments.status', 'overdue')
+                    ->orWhere(function ($sub) {
+                        $sub->whereIn('learning_assignments.status', ['assigned', 'in_progress'])
+                            ->whereNotNull('learning_assignments.due_at')
+                            ->where('learning_assignments.due_at', '<', now());
+                    });
+            })
+            ->select([
+                'employees.full_name',
+                'departments.name as department_name',
+                'learning_assignments.item_type',
+                'learning_assignments.item_id',
+                'learning_assignments.due_at',
+                'learning_assignments.status',
+            ])
+            ->orderBy('learning_assignments.due_at');
+
+        $this->scope->apply($query, $request, 'learning_assignments.employee_id');
+
+        $rows = $query->get()->map(fn ($row) => [
+            $row->full_name,
+            $row->department_name ?? '-',
+            $row->item_type,
+            $row->item_id,
+            $this->formatDate($row->due_at),
+            $row->status,
+        ])->all();
+
+        return $this->result('overdue-mandatory-learning', $locale, $rows);
+    }
+
     private function result(string $report, string $locale, array $rows): array
     {
         $titles = [
             'id' => [
-                'certificate-validity' => 'Validitas Sertifikat',
-                'hris-sync-status' => 'Status Sinkronisasi HRIS',
-                'sop-acknowledgement' => 'Pemenuhan Acknowledgement SOP',
+                'company-learning-overview' => 'Ringkasan Pembelajaran Perusahaan',
                 'employee-learning-history' => 'Riwayat Pembelajaran Karyawan',
+                'department-learning-completion' => 'Penyelesaian Pembelajaran Departemen',
+                'sop-acknowledgement' => 'Pemenuhan Acknowledgement SOP',
+                'assessment-results' => 'Hasil dan Percobaan Asesmen',
+                'practical-evaluation-results' => 'Hasil Evaluasi Praktik',
+                'competency-gap-analysis' => 'Analisis Kesenjangan Kompetensi',
+                'certificate-validity' => 'Validitas Sertifikat',
+                'overdue-mandatory-learning' => 'Pembelajaran Wajib Terlambat',
+                'hris-sync-status' => 'Status Sinkronisasi HRIS',
             ],
             'en' => [
-                'certificate-validity' => 'Certificate Validity',
-                'hris-sync-status' => 'HRIS Synchronization Status',
-                'sop-acknowledgement' => 'SOP Acknowledgement Compliance',
+                'company-learning-overview' => 'Company Learning Overview',
                 'employee-learning-history' => 'Employee Learning History',
+                'department-learning-completion' => 'Department Learning Completion',
+                'sop-acknowledgement' => 'SOP Acknowledgement Compliance',
+                'assessment-results' => 'Assessment Results and Attempts',
+                'practical-evaluation-results' => 'Practical Evaluation Results',
+                'competency-gap-analysis' => 'Competency Gap Analysis',
+                'certificate-validity' => 'Certificate Validity',
+                'overdue-mandatory-learning' => 'Overdue Mandatory Learning',
+                'hris-sync-status' => 'HRIS Synchronization Status',
             ],
         ];
 
         $headers = [
             'id' => [
-                'certificate-validity' => ['ID Verifikasi', 'Nama Karyawan', 'Departemen', 'Tanggal Terbit', 'Berlaku Sampai', 'Status'],
-                'hris-sync-status' => ['Mulai', 'Selesai', 'Pemicu', 'Status', 'Total', 'Berhasil', 'Gagal', 'Dilewati'],
-                'sop-acknowledgement' => ['Kode SOP', 'Judul SOP', 'Versi', 'Nama Karyawan', 'Tanggal Acknowledgement'],
+                'company-learning-overview' => ['Departemen', 'Karyawan Aktif', 'Total Penugasan', 'Selesai', 'Terlambat', 'Tingkat Penyelesaian (%)'],
                 'employee-learning-history' => ['Nama Karyawan', 'Email', 'Kursus', 'Progres (%)', 'Status Penyelesaian', 'Mulai', 'Selesai'],
+                'department-learning-completion' => ['Kode Departemen', 'Departemen', 'Total Penugasan', 'Selesai', 'Terlambat', 'Tingkat Penyelesaian (%)'],
+                'sop-acknowledgement' => ['Kode SOP', 'Judul SOP', 'Versi', 'Nama Karyawan', 'Tanggal Acknowledgement'],
+                'assessment-results' => ['Nama Karyawan', 'Kode Asesmen', 'Judul Asesmen', 'Percobaan Ke-', 'Skor', 'Nilai Lulus', 'Status', 'Waktu Submit'],
+                'practical-evaluation-results' => ['Nama Karyawan', 'Evaluator', 'Rubrik', 'Hasil Akhir', 'Dipublikasikan', 'Waktu Submit'],
+                'competency-gap-analysis' => ['Nama Karyawan', 'Jabatan', 'Kompetensi', 'Level Wajib', 'Level Tercapai', 'Gap'],
+                'certificate-validity' => ['ID Verifikasi', 'Nama Karyawan', 'Departemen', 'Tanggal Terbit', 'Berlaku Sampai', 'Status'],
+                'overdue-mandatory-learning' => ['Nama Karyawan', 'Departemen', 'Tipe Item', 'ID Item', 'Tenggat', 'Status'],
+                'hris-sync-status' => ['Mulai', 'Selesai', 'Pemicu', 'Status', 'Total', 'Berhasil', 'Gagal', 'Dilewati'],
             ],
             'en' => [
-                'certificate-validity' => ['Verification ID', 'Employee Name', 'Department', 'Issued At', 'Valid Until', 'Status'],
-                'hris-sync-status' => ['Started', 'Finished', 'Trigger', 'Status', 'Total', 'Succeeded', 'Failed', 'Skipped'],
-                'sop-acknowledgement' => ['SOP Code', 'SOP Title', 'Version', 'Employee Name', 'Acknowledged At'],
+                'company-learning-overview' => ['Department', 'Active Employees', 'Total Assignments', 'Completed', 'Overdue', 'Completion Rate (%)'],
                 'employee-learning-history' => ['Employee Name', 'Email', 'Course', 'Progress (%)', 'Completion Status', 'Started', 'Completed'],
+                'department-learning-completion' => ['Department Code', 'Department', 'Total Assignments', 'Completed', 'Overdue', 'Completion Rate (%)'],
+                'sop-acknowledgement' => ['SOP Code', 'SOP Title', 'Version', 'Employee Name', 'Acknowledged At'],
+                'assessment-results' => ['Employee Name', 'Assessment Code', 'Assessment Title', 'Attempt #', 'Score', 'Passing Grade', 'Status', 'Submitted At'],
+                'practical-evaluation-results' => ['Employee Name', 'Evaluator', 'Rubric', 'Overall Result', 'Published', 'Submitted At'],
+                'competency-gap-analysis' => ['Employee Name', 'Position', 'Competency', 'Required Level', 'Achieved Level', 'Gap'],
+                'certificate-validity' => ['Verification ID', 'Employee Name', 'Department', 'Issued At', 'Valid Until', 'Status'],
+                'overdue-mandatory-learning' => ['Employee Name', 'Department', 'Item Type', 'Item ID', 'Due Date', 'Status'],
+                'hris-sync-status' => ['Started', 'Finished', 'Trigger', 'Status', 'Total', 'Succeeded', 'Failed', 'Skipped'],
             ],
         ];
 
@@ -205,7 +468,7 @@ class ReportService
             return null;
         }
 
-        return \Illuminate\Support\Carbon::parse($value)
+        return Carbon::parse($value)
             ->timezone(config('app.timezone', 'UTC'))
             ->format('Y-m-d H:i');
     }

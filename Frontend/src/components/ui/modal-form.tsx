@@ -167,7 +167,6 @@ export function ModalForm({ title, isOpen, onClose, onSubmit, children, submitLa
             type="button"
             onClick={() => {
               onSubmit();
-              onClose();
             }}
             className="h-9 rounded-sm bg-brand-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-sidebar"
           >

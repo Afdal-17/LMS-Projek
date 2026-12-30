@@ -4,9 +4,9 @@ Corporate LMS Backend adalah platform pembelajaran dan pengelolaan kompetensi in
 
 ## Tech Stack & Infrastruktur
 - **Framework**: Laravel 13 (Modular Monolith)
-- **PHP Version**: PHP 8.5 (`C:/tools/php85/php.exe`)
-- **Database**: PostgreSQL 16.16 Portable (Port `5433`, database `lms`)
-- **Autentikasi**: Laravel Sanctum (Token & Cookie-based session)
+- **PHP Version**: PHP 8.5 (`C:/xampp/php/php.exe`)
+- **Database**: PostgreSQL 16.16 Portable (Port `5433`, database `lms`); template `.env` memakai SQLite untuk pengembangan lokal
+- **Autentikasi**: Session & Cookie-based auth (cookie `laravel-session`, tanpa Bearer token)
 - **Standar Data**: Primary key menggunakan UUID di seluruh tabel dan tipe data `TIMESTAMPTZ` untuk konsistensi waktu global.
 
 ## Cakupan Modul & 45 Tabel ERD
@@ -33,7 +33,7 @@ Backend mencakup 45 tabel relasional yang merangkum seluruh spesifikasi PRD:
 - **Database Translation**: Konten dinamis (*Course*, *Lesson*, *SOP*) menggunakan tabel terjemahan terpisah (`course_translations`, `lesson_translations`).
 
 ## Standar API & Response Envelope
-- **Base Path**: `/api/v1` (menyediakan 110+ *endpoints* RESTful).
+- **Base Path**: `/api/v1` (menyediakan 146 *endpoints* RESTful).
 - **Format Sukses (200 / 201)**:
   ```json
   {
@@ -54,5 +54,5 @@ Backend mencakup 45 tabel relasional yang merangkum seluruh spesifikasi PRD:
 
 ## Status Pengujian & Kesiapan
 - **Unit & Feature Testing**: Seluruh rangkaian tes otomatis dijalankan menggunakan PHPUnit.
-- **Hasil**: 12 dari 12 test suite *PASSED* (100%).
+- **Hasil**: **28 tests, 163 assertions** lulus (100%).
 - **Branch**: Tersedia di `backend-dev`, lengkap dengan dokumentasi teknis (`BACKEND_DOCUMENTATION.md`) dan panduan integrasi frontend (`FRONTEND_INTEGRATION_GUIDE.md`).

@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Learning;
 
 use App\Http\Controllers\Controller;
-use App\Models\LessonProgress;
 use App\Models\Lesson;
+use App\Models\LessonProgress;
+use App\Services\Audit\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -19,17 +20,17 @@ class LessonProgressController extends Controller
         }
 
         $validated = $request->validate([
-            'status' => ['nullable', 'in:not_started,in_progress,completed'],
+            'is_completed' => ['nullable', 'boolean'],
             'lesson_id' => ['nullable', 'uuid'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         $query = LessonProgress::where('employee_id', $employee->id)
-            ->with('lesson:id,course_id,content_type')
+            ->with('lesson:id,course_id,title,content_type')
             ->orderBy('updated_at', 'desc');
 
-        if (! empty($validated['status'])) {
-            $query->where('status', $validated['status']);
+        if (isset($validated['is_completed'])) {
+            $query->where('is_completed', $validated['is_completed']);
         }
         if (! empty($validated['lesson_id'])) {
             $query->where('lesson_id', $validated['lesson_id']);
@@ -61,27 +62,29 @@ class LessonProgressController extends Controller
 
         $validated = $request->validate([
             'lesson_id' => ['required', 'uuid', 'exists:lessons,id'],
+            'last_position_seconds' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'position_seconds' => ['sometimes', 'nullable', 'integer', 'min:0'],
-            'total_duration_seconds' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'is_completed' => ['sometimes', 'boolean'],
             'status' => ['sometimes', 'in:not_started,in_progress,completed'],
             'completed_at' => ['sometimes', 'nullable', 'date'],
         ]);
 
-        return DB::transaction(function () use ($validated, $employee, $request) {
-            $lesson = Lesson::find($validated['lesson_id']);
+        $isCompleted = $validated['is_completed']
+            ?? (($validated['status'] ?? null) === 'completed');
+
+        return DB::transaction(function () use ($validated, $employee, $isCompleted, $request) {
+            Lesson::findOrFail($validated['lesson_id']);
 
             $progress = LessonProgress::updateOrCreate(
                 ['employee_id' => $employee->id, 'lesson_id' => $validated['lesson_id']],
                 [
-                    'position_seconds' => $validated['position_seconds'] ?? 0,
-                    'total_duration_seconds' => $validated['total_duration_seconds'] ?? $lesson?->duration_seconds,
-                    'status' => $validated['status'] ?? 'in_progress',
-                    'started_at' => now(),
-                    'completed_at' => $validated['completed_at'] ?? null,
+                    'last_position_seconds' => $validated['last_position_seconds'] ?? $validated['position_seconds'] ?? 0,
+                    'is_completed' => $isCompleted,
+                    'completed_at' => $isCompleted ? ($validated['completed_at'] ?? now()) : null,
                 ]
             );
 
-            app(\App\Services\Audit\AuditLogger::class)->record(
+            app(AuditLogger::class)->record(
                 'lesson_progress', 'lesson_progress_updated', 'lesson_progress', $progress->id, null, $validated
             );
 
@@ -109,13 +112,24 @@ class LessonProgressController extends Controller
         }
 
         $validated = $request->validate([
+            'last_position_seconds' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'position_seconds' => ['sometimes', 'nullable', 'integer', 'min:0'],
-            'total_duration_seconds' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'is_completed' => ['sometimes', 'boolean'],
             'status' => ['sometimes', 'in:not_started,in_progress,completed'],
             'completed_at' => ['sometimes', 'nullable', 'date'],
         ]);
 
-        $progress->update($validated);
+        $updates = [];
+        if (array_key_exists('last_position_seconds', $validated) || array_key_exists('position_seconds', $validated)) {
+            $updates['last_position_seconds'] = $validated['last_position_seconds'] ?? $validated['position_seconds'] ?? 0;
+        }
+        if (array_key_exists('is_completed', $validated) || array_key_exists('status', $validated)) {
+            $isCompleted = $validated['is_completed'] ?? (($validated['status'] ?? null) === 'completed');
+            $updates['is_completed'] = $isCompleted;
+            $updates['completed_at'] = $isCompleted ? ($validated['completed_at'] ?? now()) : null;
+        }
+
+        $progress->update($updates);
 
         return response()->json([
             'data' => $progress->fresh(['lesson']),

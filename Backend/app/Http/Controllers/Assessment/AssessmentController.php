@@ -7,9 +7,11 @@ use App\Models\Assessment;
 use App\Models\AssessmentAttempt;
 use App\Models\Employee;
 use App\Services\Assessment\AssessmentService;
+use App\Services\Audit\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class AssessmentController extends Controller
 {
@@ -37,7 +39,7 @@ class AssessmentController extends Controller
                 'last_page' => $assessments->lastPage(),
                 'per_page' => $assessments->perPage(),
                 'total' => $assessments->total(),
-            ]
+            ],
         ]);
     }
 
@@ -46,11 +48,11 @@ class AssessmentController extends Controller
         $assessment = Assessment::with('questions.options')->findOrFail($id);
 
         // Jika employee biasa membaca, jangan tampilkan is_correct di options
-        $employee = $request->attributes->get('current_employee');
-        $isAdmin = $employee && $employee->user && $employee->user->roles()->whereIn('name', ['admin', 'super-admin'])->exists();
+        $user = $request->user();
+        $isAdmin = $user && $user->roles()->whereIn('code', ['superadmin', 'hr'])->exists();
 
         $data = $assessment->toArray();
-        if (!$isAdmin) {
+        if (! $isAdmin) {
             foreach ($data['questions'] as &$q) {
                 foreach ($q['options'] as &$opt) {
                     unset($opt['is_correct']);
@@ -94,7 +96,7 @@ class AssessmentController extends Controller
                 'id' => $assessmentId,
                 'code' => $validated['code'],
                 'title_id' => $validated['title_id'],
-                'title_en' => $validated['title_en'] ?? null,
+                'title_en' => $validated['title_en'] ?? $validated['title_id'],
                 'passing_grade' => $validated['passing_grade'],
                 'time_limit_minutes' => $validated['time_limit_minutes'],
                 'max_attempts' => $validated['max_attempts'],
@@ -105,7 +107,7 @@ class AssessmentController extends Controller
                 'status' => $validated['status'],
             ]);
 
-            if (!empty($validated['questions'])) {
+            if (! empty($validated['questions'])) {
                 foreach ($validated['questions'] as $qData) {
                     $questionId = (string) Str::uuid();
                     $question = $assessment->questions()->create([
@@ -118,7 +120,7 @@ class AssessmentController extends Controller
                         'is_active' => true,
                     ]);
 
-                    if (!empty($qData['options'])) {
+                    if (! empty($qData['options'])) {
                         foreach ($qData['options'] as $optData) {
                             $question->options()->create([
                                 'id' => (string) Str::uuid(),
@@ -142,17 +144,21 @@ class AssessmentController extends Controller
         $employeeId = $request->attributes->get('current_employee_id');
         $employee = $employeeId ? Employee::find($employeeId) : Employee::where('user_id', $request->user()->id)->first();
 
-        if (!$employee) {
-            $employee = Employee::first(); // Fallback untuk testing jika belum di-link
+        if (! $employee) {
+            return response()->json([
+                'error' => ['code' => 'UNAUTHORIZED_EMPLOYEE', 'message' => __('api.auth.employee_not_found')],
+            ], 403);
         }
 
         $assignmentId = $request->input('learning_assignment_id');
 
         try {
             $attempt = $this->assessmentService->startAttempt($assessment, $employee, $assignmentId);
+
             return response()->json(['data' => $attempt], 201);
         } catch (\Exception $e) {
             $code = $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 422;
+
             return response()->json(['error' => ['code' => 'ASSESSMENT_START_FAILED', 'message' => $e->getMessage()]], $code);
         }
     }
@@ -162,8 +168,10 @@ class AssessmentController extends Controller
         $attempt = AssessmentAttempt::findOrFail($attemptId);
         $employeeId = $request->attributes->get('current_employee_id');
         $employee = $employeeId ? Employee::find($employeeId) : Employee::where('user_id', $request->user()->id)->first();
-        if (!$employee) {
-            $employee = Employee::first();
+        if (! $employee || $attempt->employee_id !== $employee->id) {
+            return response()->json([
+                'error' => ['code' => 'UNAUTHORIZED_EMPLOYEE', 'message' => __('api.auth.employee_not_found')],
+            ], 403);
         }
 
         $validated = $request->validate([
@@ -175,25 +183,121 @@ class AssessmentController extends Controller
 
         try {
             $updatedAttempt = $this->assessmentService->submitAttempt($attempt, $validated['answers']);
+
             return response()->json(['data' => $updatedAttempt]);
         } catch (\Exception $e) {
             $code = $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 422;
+
             return response()->json(['error' => ['code' => 'ASSESSMENT_SUBMIT_FAILED', 'message' => $e->getMessage()]], $code);
+        }
+    }
+
+    /**
+     * POST /api/v1/assessment-attempts/{attemptId}/grade — penilaian manual essay (FR-AS-004).
+     */
+    public function grade(Request $request, string $attemptId)
+    {
+        $attempt = AssessmentAttempt::findOrFail($attemptId);
+
+        $validated = $request->validate([
+            'grades' => 'required|array|min:1',
+            'grades.*.question_id' => 'required|exists:questions,id',
+            'grades.*.score_awarded' => 'required|numeric|min:0',
+        ]);
+
+        try {
+            $updatedAttempt = $this->assessmentService->gradeEssayAnswers($attempt, $validated['grades']);
+
+            app(AuditLogger::class)->record(
+                'assessment',
+                'essay_graded',
+                'assessment_attempt',
+                $attempt->id,
+                null,
+                ['score' => $updatedAttempt->score, 'status' => $updatedAttempt->status]
+            );
+
+            return response()->json(['data' => $updatedAttempt]);
+        } catch (\Exception $e) {
+            $code = $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 422;
+
+            return response()->json(['error' => ['code' => 'ASSESSMENT_GRADE_FAILED', 'message' => $e->getMessage()]], $code);
         }
     }
 
     public function attempts(Request $request, string $id)
     {
-        $employee = $request->attributes->get('current_employee');
-        if (!$employee) {
+        $employeeId = $request->attributes->get('current_employee_id')
+            ?? Employee::where('user_id', $request->user()->id)->value('id');
+        if (! $employeeId) {
             return response()->json(['error' => ['code' => 'UNAUTHORIZED_EMPLOYEE', 'message' => __('api.auth.employee_not_found')]], 403);
         }
 
         $attempts = AssessmentAttempt::where('assessment_id', $id)
-            ->where('employee_id', $employee->id)
+            ->where('employee_id', $employeeId)
             ->orderBy('attempt_number', 'desc')
             ->get();
 
         return response()->json(['data' => $attempts]);
+    }
+
+    public function update(Request $request, string $id)
+    {
+        $assessment = Assessment::find($id);
+        if (! $assessment) {
+            return response()->json(['error' => ['code' => 'ASSESSMENT_NOT_FOUND', 'message' => __('api.assessment.not_found')]], 404);
+        }
+
+        $validated = $request->validate([
+            'code' => ['sometimes', 'string', 'max:50', Rule::unique('assessments', 'code')->ignore($assessment->id)],
+            'title_id' => ['sometimes', 'string', 'max:255'],
+            'title_en' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'passing_grade' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'time_limit_minutes' => ['sometimes', 'integer', 'min:0'],
+            'max_attempts' => ['sometimes', 'integer', 'min:0'],
+            'randomize_questions' => ['sometimes', 'boolean'],
+            'randomize_options' => ['sometimes', 'boolean'],
+            'show_answer_review' => ['sometimes', 'boolean'],
+            'remedial_course_id' => ['sometimes', 'nullable', 'exists:courses,id'],
+            'status' => ['sometimes', 'in:draft,published,archived'],
+        ]);
+
+        $old = $assessment->only(array_keys($validated));
+        $assessment->update($validated);
+
+        app(AuditLogger::class)->record(
+            'assessment', 'assessment_updated', 'assessment', $id, $old, $validated
+        );
+
+        return response()->json([
+            'data' => $assessment->fresh(),
+            'meta' => ['timestamp' => now()->toISOString(), 'locale' => $request->attributes->get('locale', 'id')],
+        ]);
+    }
+
+    public function destroy(Request $request, string $id)
+    {
+        $assessment = Assessment::find($id);
+        if (! $assessment) {
+            return response()->json(['error' => ['code' => 'ASSESSMENT_NOT_FOUND', 'message' => __('api.assessment.not_found')]], 404);
+        }
+
+        $old = $assessment->only(['code', 'title_id', 'status']);
+
+        // Pertahankan riwayat attempt: tolak bila sudah ada yang mengerjakan.
+        if (AssessmentAttempt::where('assessment_id', $id)->exists()) {
+            return response()->json(['error' => ['code' => 'ASSESSMENT_IN_USE', 'message' => __('api.assessment.in_use')]], 409);
+        }
+
+        $assessment->delete();
+
+        app(AuditLogger::class)->record(
+            'assessment', 'assessment_deleted', 'assessment', $id, $old, null
+        );
+
+        return response()->json([
+            'data' => ['id' => $id, 'deleted' => true],
+            'meta' => ['timestamp' => now()->toISOString(), 'locale' => $request->attributes->get('locale', 'id')],
+        ]);
     }
 }

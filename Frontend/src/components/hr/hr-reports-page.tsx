@@ -1,269 +1,189 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
 import { HrShell } from "./hr-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
-import { ExportPanel } from "@/components/ui/export-panel";
-import { FilterTrigger } from "@/components/ui/filter-trigger";
-import { Toast } from "@/components/ui/toast";
 import { EmptyState } from "@/components/ui/empty-error-state";
+import { Toast } from "@/components/ui/toast";
+import { reportService } from "@/lib/reportService";
+import { sopService } from "@/lib/sopService";
+import { assessmentService } from "@/lib/assessmentService";
+import { competencyService } from "@/lib/competencyService";
+import { getApiErrorMessage, triggerBlobDownload } from "@/lib/api";
 
 const translations = {
   id: {
-    pageTitle: "Laporan",
-    subtitle: "Unduh laporan penyelesaian dan kepatuhan perusahaan.",
-    typeFilter: "Jenis laporan",
-    periodFilter: "Periode",
-    download: "Unduh",
-    summary: {
-      mandatory: "Penyelesaian wajib",
-      sop: "Kepatuhan SOP",
-      assessment: "Asesmen lulus",
-      evaluation: "Evaluasi selesai",
-    },
-    table: {
-      name: "Nama laporan",
-      type: "Jenis",
-      created: "Dibuat",
-      format: "Format",
-      action: "Aksi",
-    },
-    types: {
-      completion: "Penyelesaian",
-      sop: "Kepatuhan SOP",
-      assessment: "Asesmen",
-      evaluation: "Evaluasi praktik",
-    },
-    downloadNotice: "Aksi \"Unduh\" belum terhubung ke backend.",
-    rowDownloadNotice: (name: string) => `Unduh laporan "${name}" belum terhubung ke backend.`,
-    close: "Tutup",
+    pageTitle: "Laporan HR",
+    subtitle: "Ringkasan kepatuhan SOP, asesmen, dan kompetensi dengan ekspor CSV/XLSX.",
+    exportCsv: "Ekspor CSV",
+    exportXlsx: "Ekspor XLSX",
+    sopHeading: "Kepatuhan SOP",
+    assessHeading: "Asesmen",
+    compHeading: "Gap Kompetensi",
+    empty: "Belum ada data laporan.",
+    loading: "Memuat laporan HR...",
+    exportOk: "Laporan berhasil diunduh.",
+    exportFail: "Gagal mengekspor laporan.",
   },
   en: {
-    pageTitle: "Reports",
-    subtitle: "Download company completion and compliance reports.",
-    typeFilter: "Report type",
-    periodFilter: "Period",
-    download: "Download",
-    summary: {
-      mandatory: "Mandatory completion",
-      sop: "SOP compliance",
-      assessment: "Assessment pass rate",
-      evaluation: "Evaluation completion",
-    },
-    table: {
-      name: "Report name",
-      type: "Type",
-      created: "Created",
-      format: "Format",
-      action: "Action",
-    },
-    types: {
-      completion: "Completion",
-      sop: "SOP compliance",
-      assessment: "Assessment",
-      evaluation: "Practical evaluation",
-    },
-    downloadNotice: "Action \"Download\" is not connected to backend yet.",
-    rowDownloadNotice: (name: string) =>
-      `Download report "${name}" is not connected to backend yet.`,
-    close: "Close",
+    pageTitle: "HR Reports",
+    subtitle: "SOP compliance, assessment, and competency reports with CSV/XLSX export.",
+    exportCsv: "Export CSV",
+    exportXlsx: "Export XLSX",
+    sopHeading: "SOP Compliance",
+    assessHeading: "Assessments",
+    compHeading: "Competency Gap",
+    empty: "No report data yet.",
+    loading: "Loading HR reports...",
+    exportOk: "Report downloaded successfully.",
+    exportFail: "Failed to export report.",
   },
 } as const;
-
-const rows = [
-  { name: "Penyelesaian Pelatihan Wajib", type: "completion", created: "09 Des 2026", format: "PDF" },
-  { name: "Kepatuhan SOP Operasional", type: "sop", created: "09 Des 2026", format: "XLSX" },
-  { name: "Kelulusan Asesmen Karyawan", type: "assessment", created: "08 Des 2026", format: "XLSX" },
-  { name: "Penyelesaian Evaluasi Praktik", type: "evaluation", created: "08 Des 2026", format: "PDF" },
-  { name: "Rekap Pelatihan Bulanan", type: "completion", created: "01 Des 2026", format: "PDF" },
-] as const;
-
-const typeOptions = [...new Set(rows.map((row) => row.type))];
-const periodOptions = [...new Set(rows.map((row) => row.created.split(" ").slice(1).join(" ")))];
 
 export default function HrReportsPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const copy = translations[locale];
-  const [typeFilter, setTypeFilter] = useState("");
-  const [periodFilter, setPeriodFilter] = useState("");
+  const [selectedReport, setSelectedReport] = useState("sop-acknowledgement");
+  const [sopRows, setSopRows] = useState<Array<{ id: string; name: string; code: string; status: string }>>([]);
+  const [assessRows, setAssessRows] = useState<Array<{ id: string; name: string; assessment: string; score: number }>>([]);
+  const [compRows, setCompRows] = useState<Array<{ employee_id: string; full_name: string; readiness_percent: number; gap: number }>>([]);
+  const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
-  const [exportOpen, setExportOpen] = useState(false);
+  const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
 
-  const filteredRows = rows.filter(
-    (row) =>
-      (!typeFilter || row.type === typeFilter) &&
-      (!periodFilter || row.created.split(" ").slice(1).join(" ") === periodFilter),
-  );
+  useEffect(() => {
+    setLoading(true);
+    Promise.all([
+      sopService.getComplianceList({ per_page: 50 }).catch(() => ({ data: [] })),
+      assessmentService.getResults({ per_page: 50 }).catch(() => ({ data: [] })),
+      competencyService.getGapSummary().catch(() => ({ data: { employees: [] } })),
+    ])
+      .then(([sRes, aRes, cRes]) => {
+        setSopRows(sRes?.data ?? []);
+        setAssessRows(aRes?.data ?? []);
+        setCompRows(cRes?.data?.employees ?? []);
+      })
+      .finally(() => setLoading(false));
+  }, [locale]);
 
-  const summary = [
-    { label: copy.summary.mandatory, value: "92%" },
-    { label: copy.summary.sop, value: "96%" },
-    { label: copy.summary.assessment, value: "88%" },
-    { label: copy.summary.evaluation, value: "85%" },
-  ];
+  const handleExport = async (report: string, format: "csv" | "xlsx") => {
+    try {
+      const blob = await reportService.exportReport(report, { format });
+      triggerBlobDownload(blob, `${report}.${format}`);
+      setNoticeType("success");
+      setNotice(copy.exportOk);
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.exportFail));
+    }
+  };
 
   return (
-    <HrShell
-      activePage="reports"
-      locale={locale}
-      onLocaleChange={setLocale}
-      pageTitle={copy.pageTitle}
-    >
+    <HrShell activePage="reports" locale={locale} onLocaleChange={setLocale} pageTitle={copy.pageTitle}>
       <div className="space-y-6">
-        <p className="text-sm leading-5 text-text-secondary">{copy.subtitle}</p>
-
-        {/* Filter: Jenis laporan, Periode, tombol Unduh */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:w-56">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-text-secondary">{copy.subtitle}</p>
+          <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label={copy.typeFilter}
-              className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
-              onChange={(event) => setTypeFilter(event.target.value)}
-              value={typeFilter}
+              value={selectedReport}
+              onChange={(e) => setSelectedReport(e.target.value)}
+              aria-label="Report type"
+              className="h-9 rounded-sm border border-border-default bg-white px-3 text-xs text-text-primary"
             >
-              <option value="">{copy.typeFilter}</option>
-              {typeOptions.map((type) => (
-                <option key={type} value={type}>
-                  {copy.types[type as keyof typeof copy.types]}
-                </option>
-              ))}
+              <option value="company-learning-overview">Company Learning Overview</option>
+              <option value="employee-learning-history">Employee Learning History</option>
+              <option value="department-learning-completion">Department Learning Completion</option>
+              <option value="sop-acknowledgement">SOP Acknowledgement</option>
+              <option value="assessment-results">Assessment Results</option>
+              <option value="practical-evaluation-results">Practical Evaluation Results</option>
+              <option value="competency-gap-analysis">Competency Gap Analysis</option>
+              <option value="certificate-validity">Certificate Validity</option>
+              <option value="overdue-mandatory-learning">Overdue Mandatory Learning</option>
             </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary"
-            />
-          </div>
-
-          <div className="relative w-full sm:w-56">
-            <select
-              aria-label={copy.periodFilter}
-              className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
-              onChange={(event) => setPeriodFilter(event.target.value)}
-              value={periodFilter}
-            >
-              <option value="">{copy.periodFilter}</option>
-              {periodOptions.map((period) => (
-                <option key={period} value={period}>
-                  {period}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary"
-            />
-          </div>
-
-          <FilterTrigger
-            fields={[
-              {
-                key: "type",
-                label: copy.typeFilter,
-                onChange: setTypeFilter,
-                options: typeOptions.map((type) => ({ label: copy.types[type as keyof typeof copy.types], value: type })),
-                placeholder: copy.typeFilter,
-                value: typeFilter,
-              },
-              { key: "period", label: copy.periodFilter, onChange: setPeriodFilter, options: periodOptions, placeholder: copy.periodFilter, value: periodFilter },
-            ]}
-            onReset={() => {
-              setTypeFilter("");
-              setPeriodFilter("");
-            }}
-          />
-
-          <div className="relative">
             <button
-              className="h-10 rounded-sm bg-brand-navy px-5 text-sm font-semibold text-white hover:opacity-90"
-              onClick={() => setExportOpen((open) => !open)}
               type="button"
+              onClick={() => handleExport(selectedReport, "csv")}
+              className="rounded-sm border border-border-default bg-white px-3.5 py-2 text-xs font-medium hover:bg-surface-selected"
             >
-              {copy.download}
+              {copy.exportCsv}
             </button>
-            {exportOpen && (
-              <>
-                <div
-                  aria-hidden="true"
-                  className="fixed inset-0 z-20"
-                  onClick={() => setExportOpen(false)}
-                />
-                <div className="absolute left-0 top-full z-30 mt-2">
-                  <ExportPanel
-                    onDownload={() => {
-                      setExportOpen(false);
-                      setNotice(copy.downloadNotice);
-                    }}
-                    onCancel={() => setExportOpen(false)}
-                    periodOptions={periodOptions}
-                    periodPlaceholder={copy.periodFilter}
-                  />
-                </div>
-              </>
-            )}
+            <button
+              type="button"
+              onClick={() => handleExport(selectedReport, "xlsx")}
+              className="rounded-sm bg-brand-navy px-3.5 py-2 text-xs font-medium text-white hover:bg-brand-sidebar"
+            >
+              {copy.exportXlsx}
+            </button>
           </div>
         </div>
 
-        {/* Strip ringkasan angka (netral, sesuai aturan khusus Laporan) */}
-        <div className="grid grid-cols-2 gap-6 border-b border-border-default pb-6 lg:grid-cols-4">
-          {summary.map((item) => (
-            <div key={item.label}>
-              <p className="text-xs text-text-secondary">{item.label}</p>
-              <p className="mt-1 text-3xl font-semibold tracking-tight text-text-primary">
-                {item.value}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        {/* Tabel laporan */}
-        {filteredRows.length === 0 ? (
-          <EmptyState />
+        {loading ? (
+          <p className="text-sm text-text-secondary">{copy.loading}</p>
         ) : (
-        <div className="overflow-x-auto border-y border-border-default">
-          <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
-            <colgroup>
-              <col className="w-[34%]" />
-              <col className="w-[20%]" />
-              <col className="w-[18%]" />
-              <col className="w-[16%]" />
-              <col className="w-[12%]" />
-            </colgroup>
-            <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-secondary">
-              <tr>
-                <th className="p-3.5">{copy.table.name}</th>
-                <th className="p-3.5">{copy.table.type}</th>
-                <th className="p-3.5">{copy.table.created}</th>
-                <th className="p-3.5">{copy.table.format}</th>
-                <th className="p-3.5">{copy.table.action}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-default">
-              {filteredRows.map((row) => (
-                <tr className="hover:bg-surface-selected/50" key={row.name}>
-                  <td className="truncate p-3.5 font-medium text-text-primary">{row.name}</td>
-                  <td className="truncate p-3.5 text-text-secondary">
-                    {copy.types[row.type as keyof typeof copy.types]}
-                  </td>
-                  <td className="truncate p-3.5 text-text-secondary">{row.created}</td>
-                  <td className="p-3.5 text-[#6B7280]">{row.format}</td>
-                  <td className="p-3.5">
-                    <button
-                      className="text-[#2563EB] hover:opacity-80"
-                      onClick={() => setNotice(copy.rowDownloadNotice(row.name))}
-                      type="button"
-                    >
-                      {copy.download}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+          <div className="grid gap-6 lg:grid-cols-3">
+            <section className="space-y-2">
+              <h2 className="text-sm font-semibold">{copy.sopHeading} ({sopRows.length})</h2>
+              {sopRows.length === 0 ? (
+                <EmptyState message={copy.empty} />
+              ) : (
+                <div className="overflow-x-auto border-y border-border-default">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <tbody className="divide-y divide-border-default">
+                      {sopRows.slice(0, 10).map((r) => (
+                        <tr key={r.id}>
+                          <td className="p-2 font-medium">{r.name}</td>
+                          <td className="p-2">{r.code}</td>
+                          <td className="p-2">{r.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+            <section className="space-y-2">
+              <h2 className="text-sm font-semibold">{copy.assessHeading} ({assessRows.length})</h2>
+              {assessRows.length === 0 ? (
+                <EmptyState message={copy.empty} />
+              ) : (
+                <div className="overflow-x-auto border-y border-border-default">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <tbody className="divide-y divide-border-default">
+                      {assessRows.slice(0, 10).map((r) => (
+                        <tr key={r.id}>
+                          <td className="p-2 font-medium">{r.name}</td>
+                          <td className="p-2">{r.assessment}</td>
+                          <td className="p-2 font-semibold">{r.score}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+            <section className="space-y-2">
+              <h2 className="text-sm font-semibold">{copy.compHeading} ({compRows.length})</h2>
+              {compRows.length === 0 ? (
+                <EmptyState message={copy.empty} />
+              ) : (
+                <div className="overflow-x-auto border-y border-border-default">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <tbody className="divide-y divide-border-default">
+                      {compRows.slice(0, 10).map((r) => (
+                        <tr key={r.employee_id}>
+                          <td className="p-2 font-medium">{r.full_name}</td>
+                          <td className="p-2">Gap: {r.gap}</td>
+                          <td className="p-2 font-semibold">{r.readiness_percent}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </div>
         )}
-
-        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
+        {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
       </div>
     </HrShell>
   );

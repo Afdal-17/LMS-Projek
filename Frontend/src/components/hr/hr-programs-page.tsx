@@ -1,331 +1,283 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
 import { HrShell } from "./hr-shell";
-import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { useEmployeeLocale } from "@/lib/employee-locale";
+import { EmptyState } from "@/components/ui/empty-error-state";
 import { ModalForm } from "@/components/ui/modal-form";
 import { Toast } from "@/components/ui/toast";
-import { EmptyState } from "@/components/ui/empty-error-state";
-import { useEmployeeLocale } from "@/lib/employee-locale";
+import { courseService } from "@/lib/courseService";
+import { getApiErrorMessage } from "@/lib/api";
+
+interface CourseRow {
+  id: string;
+  code: string;
+  title: string;
+  title_id?: string;
+  title_en?: string;
+  is_mandatory: boolean;
+  lessons_count?: number;
+  status: string;
+}
 
 const translations = {
   id: {
     pageTitle: "Program Pembelajaran",
-    subtitles: {
-      all: "Kelola program pelatihan untuk setiap jabatan.",
-      required: "Program pelatihan wajib untuk setiap jabatan.",
-      optional: "Program pelatihan opsional untuk pengembangan karyawan.",
-    },
-    tabs: {
-      all: "Semua Program",
-      required: "Wajib",
-      optional: "Opsional",
-    },
-    searchPlaceholder: "Nama Program",
-    jobFilter: "Jabatan",
-    table: {
-      name: "Nama Program",
-      job: "Jabatan",
-      courses: "Jumlah Kursus",
-      type: "Jenis",
-      status: "Status",
-      action: "Aksi",
-    },
-    types: {
-      required: "Wajib",
-      optional: "Opsional",
-    },
-    statuses: {
-      active: "Aktif",
-      draft: "Draf",
-    },
+    subtitle: "Daftar kursus wajib dan opsional yang tersedia.",
+    tabs: { all: "Semua", mandatory: "Wajib", optional: "Opsional" },
+    add: "Tambah Kursus",
     edit: "Ubah",
-    editProgramTitle: "Ubah Program Pembelajaran",
-    addProgram: "+ Tambah Program",
-    programModalTitle: "Tambah Program Pembelajaran Baru",
-    notice: (name: string) => `Program "${name}" belum terhubung ke backend.`,
-    close: "Tutup",
+    publish: "Terbitkan",
+    code: "Kode",
+    title: "Judul",
+    type: "Jenis",
+    lessons: "Modul",
+    status: "Status",
+    action: "Aksi",
+    mandatory: "Wajib",
+    optional: "Opsional",
+    empty: "Belum ada program pembelajaran.",
+    loading: "Memuat program...",
+    saved: "Program pembelajaran berhasil disimpan.",
+    published: "Kursus berhasil diterbitkan.",
+    loadFailed: "Gagal memuat program pembelajaran.",
   },
   en: {
     pageTitle: "Learning Programs",
-    subtitles: {
-      all: "Manage training programs for each job title.",
-      required: "Mandatory training programs for each job title.",
-      optional: "Optional training programs for employee development.",
-    },
-    tabs: {
-      all: "All Programs",
-      required: "Required",
-      optional: "Optional",
-    },
-    searchPlaceholder: "Program name",
-    jobFilter: "Job title",
-    table: {
-      name: "Program name",
-      job: "Job title",
-      courses: "Course count",
-      type: "Type",
-      status: "Status",
-      action: "Action",
-    },
-    types: {
-      required: "Required",
-      optional: "Optional",
-    },
-    statuses: {
-      active: "Active",
-      draft: "Draft",
-    },
+    subtitle: "Mandatory and optional courses available.",
+    tabs: { all: "All", mandatory: "Mandatory", optional: "Optional" },
+    add: "Add Course",
     edit: "Edit",
-    editProgramTitle: "Edit Learning Program",
-    addProgram: "+ Add Program",
-    programModalTitle: "Add New Training Program",
-    notice: (name: string) => `Program "${name}" is not connected to backend yet.`,
-    close: "Close",
+    publish: "Publish",
+    code: "Code",
+    title: "Title",
+    type: "Type",
+    lessons: "Modules",
+    status: "Status",
+    action: "Action",
+    mandatory: "Mandatory",
+    optional: "Optional",
+    empty: "No learning programs yet.",
+    loading: "Loading programs...",
+    saved: "Learning program saved successfully.",
+    published: "Course published successfully.",
+    loadFailed: "Failed to load learning programs.",
   },
 } as const;
-
-type Tab = "all" | "required" | "optional";
-
-type Program = {
-  name: string;
-  job: string;
-  courses: number;
-  type: "required" | "optional";
-  status: "active" | "draft";
-};
-
-// Data per tab, persis frame masing-masing tab.
-const programsByTab: Record<Tab, Program[]> = {
-  all: [
-    { name: "Orientasi Karyawan Baru", job: "Semua jabatan", courses: 5, type: "required", status: "active" },
-    { name: "Keselamatan Kerja Dasar", job: "Staf Operasional", courses: 4, type: "required", status: "active" },
-    { name: "Perlindungan Data Pribadi", job: "Analis Sistem", courses: 3, type: "required", status: "active" },
-    { name: "Komunikasi Pelanggan", job: "Staf Layanan", courses: 4, type: "optional", status: "active" },
-    { name: "Dasar Analisis Keuangan", job: "Analis Keuangan", courses: 3, type: "optional", status: "draft" },
-  ],
-  required: [
-    { name: "Orientasi Karyawan Baru", job: "Semua jabatan", courses: 5, type: "required", status: "active" },
-    { name: "Keselamatan Kerja Dasar", job: "Staf Operasional", courses: 4, type: "required", status: "active" },
-    { name: "Perlindungan Data Pribadi", job: "Analis Sistem", courses: 3, type: "required", status: "active" },
-    { name: "Kepatuhan SOP Operasional", job: "Staf Gudang", courses: 4, type: "required", status: "active" },
-    { name: "Tanggap Darurat di Tempat Kerja", job: "Supervisor Operasional", courses: 3, type: "required", status: "draft" },
-  ],
-  optional: [
-    { name: "Komunikasi Pelanggan", job: "Staf Layanan", courses: 4, type: "optional", status: "active" },
-    { name: "Dasar Analisis Keuangan", job: "Analis Keuangan", courses: 3, type: "optional", status: "draft" },
-    { name: "Analisis Data Dasar", job: "Semua jabatan", courses: 4, type: "optional", status: "active" },
-    { name: "Manajemen Waktu", job: "Semua jabatan", courses: 3, type: "optional", status: "active" },
-    { name: "Dasar Kepemimpinan Tim", job: "Supervisor Operasional", courses: 5, type: "optional", status: "draft" },
-  ],
-};
-
-const jobOptions = [
-  ...new Set(Object.values(programsByTab).flat().map((program) => program.job)),
-];
-
-const statusStyles: Record<string, string> = {
-  active: "bg-emerald-50 text-emerald-700",
-  draft: "bg-[#F3F4F6] text-[#6B7280]",
-};
 
 export default function HrProgramsPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const copy = translations[locale];
-  const [tab, setTab] = useState<Tab>("all");
-  const [search, setSearch] = useState("");
-  const [jobFilter, setJobFilter] = useState("");
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingProgram, setEditingProgram] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | "mandatory" | "optional">("all");
+  const [courses, setCourses] = useState<CourseRow[]>([]);
+  const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState<"success" | "warning">("warning");
+  const [modal, setModal] = useState<{
+    id?: string;
+    code: string;
+    title_id: string;
+    title_en: string;
+    is_mandatory: boolean;
+  } | null>(null);
 
-  const rows = programsByTab[tab].filter(
-    (program) =>
-      (!search || program.name.toLowerCase().includes(search.toLowerCase())) &&
-      (!jobFilter || program.job === jobFilter),
+  const loadData = () => {
+    setLoading(true);
+    courseService
+      .getCourses({ per_page: 100 })
+      .then((res) => setCourses(res?.data ?? []))
+      .catch((err) => {
+        setNoticeType("warning");
+        setNotice(getApiErrorMessage(err, copy.loadFailed));
+      })
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale]);
+
+  const handleSave = async () => {
+    if (!modal) return;
+    try {
+      if (modal.id) {
+        await courseService.updateCourse(modal.id, {
+          title_id: modal.title_id,
+          title_en: modal.title_en || modal.title_id,
+          is_mandatory: modal.is_mandatory,
+        });
+      } else {
+        await courseService.createCourse({
+          code: modal.code,
+          title_id: modal.title_id,
+          title_en: modal.title_en || modal.title_id,
+          is_mandatory: modal.is_mandatory,
+          status: "draft",
+        });
+      }
+      setModal(null);
+      setNoticeType("success");
+      setNotice(copy.saved);
+      loadData();
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.loadFailed));
+    }
+  };
+
+  const handlePublish = async (id: string) => {
+    try {
+      await courseService.publishCourse(id);
+      setNoticeType("success");
+      setNotice(copy.published);
+      loadData();
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.loadFailed));
+    }
+  };
+
+  const filtered = courses.filter((c) =>
+    filter === "all" ? true : filter === "mandatory" ? c.is_mandatory : !c.is_mandatory
   );
-  // Tab Semua menampilkan kolom Jenis + input cari + striping; tab Wajib/Opsional tidak.
-  const showType = tab === "all";
-
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "all", label: copy.tabs.all },
-    { id: "required", label: copy.tabs.required },
-    { id: "optional", label: copy.tabs.optional },
-  ];
 
   return (
-    <HrShell
-      activePage="programs"
-      locale={locale}
-      onLocaleChange={setLocale}
-      pageTitle={copy.pageTitle}
-    >
+    <HrShell activePage="programs" locale={locale} onLocaleChange={setLocale} pageTitle={copy.pageTitle}>
       <div className="space-y-6">
-        <p className="text-sm leading-5 text-text-secondary">{copy.subtitles[tab]}</p>
-
-        {/* Tab: Semua Program / Wajib / Opsional */}
-        <nav aria-label={copy.pageTitle} className="border-b border-border-default">
-          <div className="flex gap-6">
-            {tabs.map(({ id, label }) => {
-              const active = id === tab;
-              return (
-                <button
-                  aria-current={active ? "page" : undefined}
-                  className={`-mb-px border-b-2 pb-3 text-sm ${
-                    active
-                      ? "border-brand-navy font-semibold text-text-primary"
-                      : "border-transparent text-text-secondary hover:text-text-primary"
-                  }`}
-                  key={id}
-                  onClick={() => {
-                    setTab(id);
-                    setSearch("");
-                  }}
-                  type="button"
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-
-        {/* Filter: Nama Program, Jabatan (tanpa label, sesuai desain) */}
-        <div className="flex flex-col gap-3 sm:flex-row">
-          {showType && (
-            <input
-              aria-label={copy.searchPlaceholder}
-              className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm text-text-primary outline-none focus:border-brand-navy sm:w-72"
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={copy.searchPlaceholder}
-              type="text"
-              value={search}
-            />
-          )}
-
-          <div className="relative w-full sm:w-56">
-            <select
-              aria-label={copy.jobFilter}
-              className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
-              onChange={(event) => setJobFilter(event.target.value)}
-              value={jobFilter}
-            >
-              <option value="">{copy.jobFilter}</option>
-              {jobOptions.map((job) => (
-                <option key={job} value={job}>
-                  {job}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary"
-            />
-          </div>
-
-          <FilterTrigger
-            fields={[
-              { key: "job", label: copy.jobFilter, onChange: setJobFilter, options: jobOptions, placeholder: copy.jobFilter, value: jobFilter },
-            ]}
-            onReset={() => setJobFilter("")}
-          />
-
-          <div className="ml-auto flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setModalOpen(true)}
-              className="h-10 rounded-sm bg-brand-navy px-5 text-sm font-semibold text-white hover:bg-brand-sidebar transition-colors"
-            >
-              {copy.addProgram}
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-text-secondary">{copy.subtitle}</p>
+          <button
+            type="button"
+            onClick={() => setModal({ code: "", title_id: "", title_en: "", is_mandatory: true })}
+            className="rounded-sm bg-brand-navy px-4 py-2 text-sm font-medium text-white hover:bg-brand-sidebar"
+          >
+            {copy.add}
+          </button>
         </div>
 
-        {(modalOpen || editingProgram) && (
-          <ModalForm
-            title={editingProgram ? copy.editProgramTitle : copy.programModalTitle}
-            isOpen={modalOpen || !!editingProgram}
-            onClose={() => {
-              setModalOpen(false);
-              setEditingProgram(null);
-            }}
-            onSubmit={() =>
-              setNotice(
-                editingProgram
-                  ? locale === "id"
-                    ? `Program "${editingProgram}" berhasil diperbarui.`
-                    : `Program "${editingProgram}" updated successfully.`
-                  : locale === "id"
-                  ? "Program baru berhasil disimpan."
-                  : "New program saved successfully.",
-              )
-            }
-          />
-        )}
+        <div className="border-b border-border-default">
+          <nav className="flex gap-8">
+            {(["all", "mandatory", "optional"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setFilter(tab)}
+                className={`border-b-2 pb-3 text-sm font-medium ${
+                  filter === tab ? "border-brand-navy text-brand-navy" : "border-transparent text-text-secondary"
+                }`}
+              >
+                {copy.tabs[tab]}
+              </button>
+            ))}
+          </nav>
+        </div>
 
-        {/* Tabel program */}
-        {rows.length === 0 ? (
-          <EmptyState />
+        {loading ? (
+          <p className="text-sm text-text-secondary">{copy.loading}</p>
+        ) : filtered.length === 0 ? (
+          <EmptyState message={copy.empty} />
         ) : (
-        <div className="overflow-x-auto border-y border-border-default">
-          <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
-            <colgroup>
-              <col className={showType ? "w-[26%]" : "w-[30%]"} />
-              <col className={showType ? "w-[20%]" : "w-[24%]"} />
-              <col className={showType ? "w-[13%]" : "w-[15%]"} />
-              {showType && <col className="w-[13%]" />}
-              <col className={showType ? "w-[14%]" : "w-[16%]"} />
-              <col className={showType ? "w-[14%]" : "w-[15%]"} />
-            </colgroup>
-            <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-primary">
-              <tr>
-                <th className="p-3.5">{copy.table.name}</th>
-                <th className="p-3.5">{copy.table.job}</th>
-                <th className="p-3.5 text-center">{copy.table.courses}</th>
-                {showType && <th className="p-3.5 text-center">{copy.table.type}</th>}
-                <th className="p-3.5">{copy.table.status}</th>
-                <th className="p-3.5">{copy.table.action}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-default">
-              {rows.map((program, index) => (
-                <tr
-                  className={`hover:bg-surface-selected/50 ${showType && index % 2 === 1 ? "bg-[#F9FAFB]" : ""}`}
-                  key={program.name}
-                >
-                  <td className="truncate p-3.5 font-medium text-text-primary">{program.name}</td>
-                  <td className="truncate p-3.5 text-text-secondary">{program.job}</td>
-                  <td className="p-3.5 text-center text-text-secondary">{program.courses}</td>
-                  {showType && (
-                    <td className="p-3.5 text-center text-text-secondary">
-                      {copy.types[program.type as keyof typeof copy.types]}
-                    </td>
-                  )}
-                  <td className="p-3.5">
-                    <span
-                      className={`inline-flex rounded-sm px-2.5 py-0.5 text-xs font-medium ${statusStyles[program.status]}`}
-                    >
-                      {copy.statuses[program.status as keyof typeof copy.statuses]}
-                    </span>
-                  </td>
-                  <td className="p-3.5">
-                    <button
-                      className="text-[#2563EB] hover:opacity-80"
-                      onClick={() => setEditingProgram(program.name)}
-                      type="button"
-                    >
-                      {copy.edit}
-                    </button>
-                  </td>
+          <div className="overflow-x-auto border-y border-border-default">
+            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+              <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-secondary">
+                <tr>
+                  <th className="p-3">{copy.code}</th>
+                  <th className="p-3">{copy.title}</th>
+                  <th className="p-3">{copy.type}</th>
+                  <th className="p-3">{copy.lessons}</th>
+                  <th className="p-3">{copy.status}</th>
+                  <th className="p-3">{copy.action}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-border-default">
+                {filtered.map((c) => (
+                  <tr key={c.id}>
+                    <td className="p-3 text-text-secondary">{c.code}</td>
+                    <td className="p-3 font-semibold">{c.title}</td>
+                    <td className="p-3">{c.is_mandatory ? copy.mandatory : copy.optional}</td>
+                    <td className="p-3">{c.lessons_count ?? 0}</td>
+                    <td className="p-3">{c.status}</td>
+                    <td className="p-3 space-x-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setModal({
+                            id: c.id,
+                            code: c.code,
+                            title_id: c.title_id || c.title,
+                            title_en: c.title_en || c.title,
+                            is_mandatory: c.is_mandatory,
+                          })
+                        }
+                        className="text-action-link hover:underline"
+                      >
+                        {copy.edit}
+                      </button>
+                      {c.status !== "published" && (
+                        <button
+                          type="button"
+                          onClick={() => handlePublish(c.id)}
+                          className="text-emerald-700 hover:underline"
+                        >
+                          {copy.publish}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
 
-        {notice && <Toast message={notice} onClose={() => setNotice("")} />}
+        {modal && (
+          <ModalForm
+            title={modal.id ? copy.edit : copy.add}
+            isOpen={!!modal}
+            onClose={() => setModal(null)}
+            onSubmit={handleSave}
+          >
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.code}</label>
+              <input
+                type="text"
+                disabled={!!modal.id}
+                value={modal.code}
+                onChange={(e) => setModal({ ...modal, code: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm disabled:bg-[#F3F4F6]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.title} (ID)</label>
+              <input
+                type="text"
+                value={modal.title_id}
+                onChange={(e) => setModal({ ...modal, title_id: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.title} (EN)</label>
+              <input
+                type="text"
+                value={modal.title_en}
+                onChange={(e) => setModal({ ...modal, title_en: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={modal.is_mandatory}
+                onChange={(e) => setModal({ ...modal, is_mandatory: e.target.checked })}
+              />
+              <span>{copy.mandatory}</span>
+            </label>
+          </ModalForm>
+        )}
+
+        {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
       </div>
     </HrShell>
   );

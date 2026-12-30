@@ -5,6 +5,7 @@ namespace App\Services\Audit;
 use App\Models\AuditLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class AuditLogger
 {
@@ -30,7 +31,7 @@ class AuditLogger
             'event_category' => $eventCategory,
             'action' => $action,
             'entity_type' => $entityType,
-            'entity_id' => $entityId,
+            'entity_id' => ($entityId !== null && Str::isUuid($entityId)) ? $entityId : null,
             'old_values' => $oldValues,
             'new_values' => $newValues,
             'ip_address' => $this->request?->ip(),

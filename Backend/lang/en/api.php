@@ -33,6 +33,12 @@ return [
     'assessment' => [
         'max_attempts_reached' => 'Maximum assessment attempts reached.',
         'already_submitted' => 'This assessment attempt has already been submitted.',
+        'not_found' => 'Assessment not found.',
+        'in_use' => 'Assessment already has attempt history and cannot be deleted.',
+    ],
+    'course' => [
+        'not_found' => 'Course not found.',
+        'in_use' => 'Course still has related data and cannot be deleted.',
     ],
     'competency' => [
         'not_found' => 'Competency not found.',
@@ -43,6 +49,7 @@ return [
     ],
     'position' => [
         'not_found' => 'Position not found.',
+        'in_use' => 'Position is still used by employees.',
     ],
     'position_competency' => [
         'not_found' => 'Position competency requirement not found.',
@@ -50,5 +57,16 @@ return [
     ],
     'employee' => [
         'not_found' => 'Employee not found.',
+        'in_use' => 'Employee is still linked to SOPs, evaluations, or acknowledgements.',
+    ],
+    'department' => [
+        'not_found' => 'Department not found.',
+        'in_use' => 'Department still has employees or positions.',
+    ],
+    'role' => [
+        'exists' => 'This role code is already taken.',
+    ],
+    'certificate_template' => [
+        'in_use' => 'Template is still used by issued certificates.',
     ],
 ];

@@ -10,13 +10,15 @@ class LessonTranslation extends Model
     use HasFactory;
 
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = [
+        'id',
         'lesson_id',
         'language_code',
         'title',
-        'content',
+        'body_text',
     ];
 
     protected function casts(): array

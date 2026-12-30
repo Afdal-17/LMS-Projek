@@ -5,8 +5,8 @@ Dokumen ini ditujukan khusus untuk rekan pengembang frontend (Next.js) yang berk
 ---
 
 ## 🔗 1. Base URL & Standar Koneksi
-- **Base URL API**: `http://localhost:8000/api/v1` (sesuaikan dengan environment staging/production).
-- **Format Request/Response**: JSON (`Content-Type: application/json`, `Accept: application/json`).
+- **Base URL API (Frontend Next.js)**: `/api/v1` (di-proxy ke `http://127.0.0.1:8000/api/v1` melalui `next.config.ts` `rewrites()` agar terhindar dari isu IPv6/Apache dan cookie lintas origin).
+- **Format Request/Response**: JSON (`Content-Type: application/json`, `Accept: application/json`, `withCredentials: true`).
 - **Bahasa**: Header `Accept-Language: id` atau `en` (default `id`) untuk pesan error dan terjemahan dinamis.
 
 ### Standard Response Envelope
@@ -48,11 +48,11 @@ Dokumen ini ditujukan khusus untuk rekan pengembang frontend (Next.js) yang berk
 ## 🔐 2. Autentikasi & Header
 1. **Login**: `POST /api/v1/auth/login`
    - Body: `{ "email": "...", "password": "..." }`
-   - Mengembalikan token Sanctum / session cookie.
+   - Mengembalikan `data.user` dan menyetel cookie sesi `laravel-session`.
 2. **Authenticated Request**:
-   - Sertakan header `Authorization: Bearer <token>` atau session cookie Sanctum.
+   - Sertakan `withCredentials: true` pada Axios/fetch agar cookie sesi terkirim otomatis.
 3. **Get Current User & Scope**: `GET /api/v1/users/me`
-   - Mengembalikan profil pengguna, role, dan data scope aktif (`global`, `department`, `team`, `personal`).
+   - Mengembalikan `{ data: { user, scopes } }` berisi profil pengguna, role, dan cakupan data aktif (`global`, `department`, `team`, `personal`).
 
 ---
 
@@ -69,30 +69,34 @@ Dokumen ini ditujukan khusus untuk rekan pengembang frontend (Next.js) yang berk
 - `GET /api/v1/positions` — Daftar jabatan
 
 ### C. SOP Management
-- `GET /api/v1/sops` — Daftar SOP sesuai target/departemen pengguna
-- `GET /api/v1/sops/{id}` — Detail SOP & versi aktif (termasuk signed URL PDF)
-- `POST /api/v1/sops/{id}/acknowledge` — Konfirmasi membaca/paham SOP (Acknowledgement)
+- `GET /api/v1/sops` — Daftar SOP
+- `GET /api/v1/sops/{id}` — Detail SOP & riwayat versi
+- `GET /api/v1/sop-assignments/my` — SOP published yang menunggu konfirmasi
+- `POST /api/v1/sop-versions/{versionId}/acknowledge` — Konfirmasi membaca/paham SOP
+- `GET /api/v1/sop-compliance` — Laporan kepatuhan SOP (scope: team/department/global)
 
 ### D. Course & Learning
-- `GET /api/v1/courses` — Daftar course (mendukung terjemahan ID/EN)
+- `GET /api/v1/courses` — Daftar course (mendukung terjemahan ID/EN & filter `status`, `mandatory`)
 - `GET /api/v1/courses/{course_id}/lessons` — Daftar lesson dalam course
 - `GET /api/v1/learning-paths` — Daftar learning path perusahaan
-- `GET /api/v1/learning-assignments` — Penugasan belajar karyawan login
+- `GET /api/v1/learning-assignments` — Penugasan belajar karyawan
 
 ### E. Assessment Engine
 - `GET /api/v1/assessments` — Daftar assessment
 - `POST /api/v1/assessments/{id}/start` — Memulai attempt ujian (membekukan snapshot soal)
 - `POST /api/v1/assessment-attempts/{attemptId}/submit` — Mengirim jawaban ujian & penilaian backend otomatis
+- `GET /api/v1/assessment-results` — Daftar hasil asesmen (scope: team/department/global)
 
 ### F. Competency & Practical Evaluation
-- `GET /api/v1/competencies/me` — Matriks kompetensi & gap analysis pribadi
-- `GET /api/v1/evaluations/pending` — Daftar evaluasi praktik tim yang harus dinilai Manager
-- `POST /api/v1/evaluations` — Submit penilaian rubrik praktik oleh Manager
+- `GET /api/v1/my/competencies` — Capaian kompetensi pribadi
+- `GET /api/v1/my/competency-gap` — Gap analysis kompetensi pribadi
+- `GET /api/v1/competency-gap/summary` — Ringkasan gap kompetensi organisasi
+- `GET /api/v1/practical-evaluations` — Daftar evaluasi praktik
+- `POST /api/v1/practical-evaluations` — Buat evaluasi praktik oleh Manager
 
 ### G. Reports & HRIS Sync
-- `GET /api/v1/reports/learning` — Laporan metrik pembelajaran
-- `GET /api/v1/reports/{report}/export` — Ekspor laporan format CSV/XLSX
-- `POST /api/v1/hris/sync` — Memicu sinkronisasi manual HRIS (Superadmin)
+- `GET /api/v1/reports/{report}/export?format=csv|xlsx` — Ekspor laporan (`certificate-validity`, `hris-sync-status`, `sop-acknowledgement`, `employee-learning-history`)
+- `POST /api/v1/hris/sync` — Memicu sinkronisasi manual HRIS (wajib payload `records[]`)
 - `GET /api/v1/hris/sync-logs` — Riwayat sinkronisasi HRIS
 
 ---

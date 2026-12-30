@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { organizationService } from "@/lib/organizationService";
+import { getApiErrorMessage } from "@/lib/api";
 import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { ModalForm } from "@/components/ui/modal-form";
 import { ChevronDown, Search } from "lucide-react";
 import { Toast } from "@/components/ui/toast";
 import { EmptyState } from "@/components/ui/empty-error-state";
@@ -29,7 +32,17 @@ const translations = {
       role: "Jabatan",
       manager: "Atasan",
       status: "Status",
+      action: "Aksi",
     },
+    managerAction: "Atasan",
+    managerModalTitle: "Atur Atasan",
+    managerField: "Atasan",
+    managerPlaceholder: "Pilih atasan",
+    managerNoManager: "Tanpa atasan",
+    managerModalHint:
+      "Atasan menentukan cakupan tim untuk laporan, sertifikat, penugasan, dan kepatuhan SOP.",
+    managerSaveSuccess: "Atasan berhasil diperbarui.",
+    managerSaveFailed: "Gagal memperbarui atasan.",
     statuses: {
       active: "Aktif",
       pending: "Menunggu",
@@ -54,6 +67,19 @@ const translations = {
     edit: "Ubah",
     close: "Tutup",
     notice: (action: string) => `Aksi "${action}" belum terhubung ke backend.`,
+    terminated: "Berakhir",
+    addDepartmentTitle: "Tambah Departemen",
+    editDepartmentTitle: "Ubah Departemen",
+    addPositionTitle: "Tambah Jabatan",
+    editPositionTitle: "Ubah Jabatan",
+    fieldName: "Nama",
+    fieldCode: "Kode",
+    fieldHrisId: "ID HRIS Eksternal",
+    fieldLevel: "Level",
+    fieldDepartment: "Departemen",
+    saveSuccess: "Data berhasil disimpan.",
+    saveFailed: "Gagal menyimpan data.",
+    loadFailed: "Gagal memuat data dari server.",
   },
   en: {
     pageTitle: "Organization",
@@ -75,7 +101,17 @@ const translations = {
       role: "Job Title",
       manager: "Manager",
       status: "Status",
+      action: "Action",
     },
+    managerAction: "Manager",
+    managerModalTitle: "Set Manager",
+    managerField: "Manager",
+    managerPlaceholder: "Select manager",
+    managerNoManager: "No manager",
+    managerModalHint:
+      "The manager determines team scope for reports, certificates, assignments, and SOP compliance.",
+    managerSaveSuccess: "Manager updated successfully.",
+    managerSaveFailed: "Failed to update manager.",
     statuses: {
       active: "Active",
       pending: "Pending",
@@ -100,46 +136,193 @@ const translations = {
     edit: "Edit",
     close: "Close",
     notice: (action: string) => `Action "${action}" is not connected to backend yet.`,
+    terminated: "Terminated",
+    addDepartmentTitle: "Add Department",
+    editDepartmentTitle: "Edit Department",
+    addPositionTitle: "Add Position",
+    editPositionTitle: "Edit Position",
+    fieldName: "Name",
+    fieldCode: "Code",
+    fieldHrisId: "External HRIS ID",
+    fieldLevel: "Level",
+    fieldDepartment: "Department",
+    saveSuccess: "Data saved successfully.",
+    saveFailed: "Failed to save data.",
+    loadFailed: "Failed to load data from the server.",
   },
 } as const;
 
-const employeesData = [
-  { name: "Nadia Putri", email: "nadia.putri@perusahaan.id", department: "Operasional", role: "Staf Gudang", manager: "Rina Wulandari", status: "Aktif" },
-  { name: "Andi Saputra", email: "andi.saputra@perusahaan.id", department: "Operasional", role: "Supervisor Gudang", manager: "Rina Wulandari", status: "Aktif" },
-  { name: "Dewi Lestari", email: "dewi.lestari@perusahaan.id", department: "Keuangan", role: "Staf Akuntansi", manager: "Budi Santoso", status: "Aktif" },
-  { name: "Fajar Pratama", email: "fajar.pratama@perusahaan.id", department: "SDM", role: "Staf SDM", manager: "Sari Puspita", status: "Menunggu" },
-  { name: "Maya Sari", email: "maya.sari@perusahaan.id", department: "Penjualan", role: "Staf Penjualan", manager: "Dimas Nugraha", status: "Nonaktif" },
-];
+type EmpRow = {
+  id: string;
+  name: string;
+  email: string;
+  department: string;
+  role: string;
+  manager: string;
+  managerId: string;
+  status: string;
+};
 
-const departmentsData = [
-  { name: "Operasional", head: "Rudi Hartono", employees: 48, status: "Aktif" },
-  { name: "Layanan Pelanggan", head: "Dewi Anggraini", employees: 26, status: "Aktif" },
-  { name: "Teknologi Informasi", head: "Arif Prasetyo", employees: 18, status: "Aktif" },
-  { name: "Sumber Daya Manusia", head: "Maya Putri", employees: 12, status: "Aktif" },
-  { name: "Administrasi Umum", head: "Sari Wulandari", employees: 16, status: "Aktif" },
-];
+type DeptRow = {
+  id: string;
+  name: string;
+  code: string;
+  hrisId: string;
+  employees: number;
+  active: boolean;
+};
 
-const rolesData = [
-  { name: "Staf Gudang", level: "Staff Level 1", department: "Operasional", employees: 24 },
-  { name: "Supervisor Gudang", level: "Supervisor Level 2", department: "Operasional", employees: 6 },
-  { name: "Staf Akuntansi", level: "Staff Level 2", department: "Keuangan", employees: 8 },
-  { name: "Staf SDM", level: "Staff Level 1", department: "SDM", employees: 4 },
-  { name: "Staf Penjualan", level: "Staff Level 1", department: "Penjualan", employees: 15 },
-];
+type PosRow = {
+  id: string;
+  name: string;
+  code: string;
+  hrisId: string;
+  level: string;
+  departmentId: string;
+  departmentName: string;
+  employees: number;
+};
+
+type OrgModal =
+  | { kind: "department"; id?: string; name: string; code: string; hrisId: string }
+  | { kind: "position"; id?: string; name: string; code: string; hrisId: string; level: string; departmentId: string };
 
 export default function OrganizationPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const copy = translations[locale];
-  const [activeTab, setActiveTab] = useState<"employees" | "departments" | "roles" | "structure">("roles");
+  const [activeTab, setActiveTab] = useState<"employees" | "departments" | "roles" | "structure">("employees");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDept, setSelectedDept] = useState("");
   const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState<"success" | "warning">("warning");
+  const [employees, setEmployees] = useState<EmpRow[]>([]);
+  const [departments, setDepartments] = useState<DeptRow[]>([]);
+  const [positions, setPositions] = useState<PosRow[]>([]);
+  const [orgModal, setOrgModal] = useState<OrgModal | null>(null);
+  const [managerModal, setManagerModal] = useState<{ id: string; name: string; managerId: string } | null>(null);
 
-  const filteredEmployees = employeesData.filter((emp) => {
-    const matchesSearch = emp.name.toLowerCase().includes(searchQuery.toLowerCase());
+  const warn = (message: string) => {
+    setNoticeType("warning");
+    setNotice(message);
+  };
+  const succeed = (message: string) => {
+    setNoticeType("success");
+    setNotice(message);
+  };
+
+  const loadAll = async () => {
+    try {
+      const [empRes, deptRes, posRes] = await Promise.all([
+        organizationService.getEmployees({ per_page: 100 }),
+        organizationService.getDepartments(),
+        organizationService.getPositions(),
+      ]);
+
+      const statusLabels: Record<string, string> = {
+        active: copy.statuses.active,
+        inactive: copy.statuses.inactive,
+        terminated: copy.terminated,
+      };
+
+      setEmployees(
+        (empRes.data ?? []).map((e: any) => ({
+          id: e.id,
+          name: e.full_name,
+          email: e.work_email,
+          department: e.department?.name ?? "—",
+          role: e.position?.name ?? "—",
+          manager: e.managed_by?.[0]?.full_name ?? e.managedBy?.[0]?.full_name ?? "—",
+          managerId: e.managed_by?.[0]?.id ?? e.managedBy?.[0]?.id ?? "",
+          status: statusLabels[e.employment_status] ?? e.employment_status,
+        }))
+      );
+
+      setDepartments(
+        (deptRes.data ?? []).map((d: any) => ({
+          id: d.id,
+          name: d.name,
+          code: d.code ?? "",
+          hrisId: d.external_hris_id ?? "",
+          employees: d.employees_count ?? 0,
+          active: !!d.is_active,
+        }))
+      );
+
+      setPositions(
+        (posRes.data ?? []).map((p: any) => ({
+          id: p.id,
+          name: p.name,
+          code: p.code ?? "",
+          hrisId: p.external_hris_id ?? "",
+          level: p.level ?? "—",
+          departmentId: p.department_id ?? "",
+          departmentName: p.department?.name ?? "—",
+          employees: p.employees_count ?? 0,
+        }))
+      );
+    } catch {
+      warn(copy.loadFailed);
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale]);
+
+  const filteredEmployees = employees.filter((emp) => {
+    const matchesSearch = (emp.name ?? "").toLowerCase().includes(searchQuery.toLowerCase());
     const matchesDept = selectedDept ? emp.department === selectedDept : true;
     return matchesSearch && matchesDept;
   });
+
+  const saveOrg = async () => {
+    if (!orgModal) return;
+    try {
+      if (orgModal.kind === "department") {
+        const payload = {
+          name: orgModal.name,
+          code: orgModal.code || undefined,
+          external_hris_id: orgModal.hrisId,
+        };
+        if (orgModal.id) {
+          await organizationService.updateDepartment(orgModal.id, payload);
+        } else {
+          await organizationService.createDepartment(payload);
+        }
+      } else {
+        const payload = {
+          name: orgModal.name,
+          code: orgModal.code || undefined,
+          external_hris_id: orgModal.hrisId,
+          level: orgModal.level || undefined,
+          department_id: orgModal.departmentId || undefined,
+        };
+        if (orgModal.id) {
+          await organizationService.updatePosition(orgModal.id, payload);
+        } else {
+          await organizationService.createPosition(payload);
+        }
+      }
+      succeed(copy.saveSuccess);
+      setOrgModal(null);
+      loadAll();
+    } catch (err: unknown) {
+      warn(getApiErrorMessage(err, copy.saveFailed));
+    }
+  };
+
+  const saveManager = async () => {
+    if (!managerModal) return;
+    try {
+      await organizationService.setEmployeeManager(managerModal.id, managerModal.managerId || null);
+      succeed(copy.managerSaveSuccess);
+      setManagerModal(null);
+      loadAll();
+    } catch (err: unknown) {
+      warn(getApiErrorMessage(err, copy.managerSaveFailed));
+    }
+  };
 
   return (
     <SuperadminShell
@@ -193,10 +376,11 @@ export default function OrganizationPage() {
                   className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
                 >
                   <option value="">{copy.departmentFilter}</option>
-                  <option value="Operasional">Operasional</option>
-                  <option value="Keuangan">Keuangan</option>
-                  <option value="SDM">SDM</option>
-                  <option value="Penjualan">Penjualan</option>
+                  {departments.map((dept) => (
+                    <option key={dept.id} value={dept.name}>
+                      {dept.name}
+                    </option>
+                  ))}
                 </select>
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary" />
               </div>
@@ -214,20 +398,21 @@ export default function OrganizationPage() {
 
               <FilterTrigger
                 fields={[
-                  { key: "department", label: copy.departmentFilter, onChange: setSelectedDept, options: ["Operasional", "Keuangan", "SDM", "Penjualan"], placeholder: copy.departmentFilter, value: selectedDept },
+                  { key: "department", label: copy.departmentFilter, onChange: setSelectedDept, options: departments.map((d) => d.name), placeholder: copy.departmentFilter, value: selectedDept },
                 ]}
                 onReset={() => setSelectedDept("")}
               />
             </div>
 
             <div className="overflow-x-auto border-y border-border-default">
-              <table className="w-full min-w-[950px] table-fixed border-collapse text-left text-sm">
+              <table className="w-full min-w-[1050px] table-fixed border-collapse text-left text-sm">
                 <colgroup>
-                  <col className="w-[16%]" />
-                  <col className="w-[26%]" />
-                  <col className="w-[16%]" />
-                  <col className="w-[16%]" />
-                  <col className="w-[16%]" />
+                  <col className="w-[15%]" />
+                  <col className="w-[23%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[10%]" />
                   <col className="w-[10%]" />
                 </colgroup>
                 <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
@@ -238,14 +423,15 @@ export default function OrganizationPage() {
                     <th className="p-3.5">{copy.employeeTable.role}</th>
                     <th className="p-3.5">{copy.employeeTable.manager}</th>
                     <th className="p-3.5">{copy.employeeTable.status}</th>
+                    <th className="p-3.5 text-right">{copy.employeeTable.action}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-default">
                   {filteredEmployees.map((emp) => {
-                    const isAktif = emp.status === "Aktif";
-                    const isMenunggu = emp.status === "Menunggu";
+                    const isAktif = emp.status === copy.statuses.active;
+                    const isMenunggu = emp.status === copy.statuses.pending;
                     return (
-                      <tr key={emp.email} className="hover:bg-surface-selected/50">
+                      <tr key={emp.id} className="hover:bg-surface-selected/50">
                         <td className="p-3.5 font-medium">{emp.name}</td>
                         <td className="p-3.5 text-text-secondary truncate">{emp.email}</td>
                         <td className="p-3.5 text-text-secondary">{emp.department}</td>
@@ -264,6 +450,17 @@ export default function OrganizationPage() {
                             {emp.status}
                           </span>
                         </td>
+                        <td className="p-3.5 whitespace-nowrap text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setManagerModal({ id: emp.id, name: emp.name, managerId: emp.managerId })
+                            }
+                            className="text-action-link hover:underline"
+                          >
+                            {copy.managerAction}
+                          </button>
+                        </td>
                       </tr>
                     );
                   })}
@@ -279,7 +476,7 @@ export default function OrganizationPage() {
             <div>
               <button
                 type="button"
-                onClick={() => setNotice(copy.notice(copy.addDepartment))}
+                onClick={() => setOrgModal({ kind: "department", name: "", code: "", hrisId: "" })}
                 className="h-10 rounded-sm bg-brand-navy px-4 text-sm font-medium text-white transition-colors hover:bg-brand-sidebar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
               >
                 {copy.addDepartment}
@@ -305,24 +502,32 @@ export default function OrganizationPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-default">
-                  {departmentsData.map((dept) => (
-                    <tr key={dept.name} className="hover:bg-surface-selected/50">
+                  {departments.map((dept) => (
+                    <tr key={dept.id} className="hover:bg-surface-selected/50">
                       <td className="p-3.5 font-medium">{dept.name}</td>
-                      <td className="p-3.5 text-text-secondary">{dept.head}</td>
+                      <td className="p-3.5 text-text-secondary">—</td>
                       <td className="p-3.5 text-text-secondary">{dept.employees}</td>
                       <td className="p-3.5">
                         <span
                           className={`inline-flex rounded-sm px-2 py-0.5 text-xs font-medium ${
-                            dept.status === "Aktif" ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-700"
+                            dept.active ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-700"
                           }`}
                         >
-                          {dept.status === "Aktif" ? copy.statuses.active : copy.statuses.inactive}
+                          {dept.active ? copy.statuses.active : copy.statuses.inactive}
                         </span>
                       </td>
                       <td className="p-3.5 whitespace-nowrap text-right">
                         <button
                           type="button"
-                          onClick={() => setNotice(copy.notice(copy.edit))}
+                          onClick={() =>
+                            setOrgModal({
+                              kind: "department",
+                              id: dept.id,
+                              name: dept.name,
+                              code: dept.code,
+                              hrisId: dept.hrisId,
+                            })
+                          }
                           className="text-action-link hover:underline"
                         >
                           {copy.edit}
@@ -342,7 +547,9 @@ export default function OrganizationPage() {
             <div>
               <button
                 type="button"
-                onClick={() => setNotice(copy.notice(copy.addRole))}
+                onClick={() =>
+                  setOrgModal({ kind: "position", name: "", code: "", hrisId: "", level: "", departmentId: "" })
+                }
                 className="h-10 rounded-sm bg-brand-navy px-4 text-sm font-medium text-white transition-colors hover:bg-brand-sidebar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
               >
                 {copy.addRole}
@@ -368,16 +575,26 @@ export default function OrganizationPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-default">
-                  {rolesData.map((role) => (
-                    <tr key={role.name} className="hover:bg-surface-selected/50">
+                  {positions.map((role) => (
+                    <tr key={role.id} className="hover:bg-surface-selected/50">
                       <td className="p-3.5 font-medium">{role.name}</td>
                       <td className="p-3.5 text-text-secondary">{role.level}</td>
-                      <td className="p-3.5 text-text-secondary">{role.department}</td>
+                      <td className="p-3.5 text-text-secondary">{role.departmentName}</td>
                       <td className="p-3.5 text-text-secondary">{role.employees}</td>
                       <td className="p-3.5 whitespace-nowrap text-right">
                         <button
                           type="button"
-                          onClick={() => setNotice(copy.notice(copy.edit))}
+                          onClick={() =>
+                            setOrgModal({
+                              kind: "position",
+                              id: role.id,
+                              name: role.name,
+                              code: role.code,
+                              hrisId: role.hrisId,
+                              level: role.level === "—" ? "" : role.level,
+                              departmentId: role.departmentId,
+                            })
+                          }
                           className="text-action-link hover:underline"
                         >
                           {copy.edit}
@@ -402,8 +619,8 @@ export default function OrganizationPage() {
               </div>
               <div className="h-6 w-px bg-border-default" />
               <div className="grid grid-cols-5 gap-3">
-                {departmentsData.map((d) => (
-                  <div key={d.name} className="rounded-sm border border-border-default bg-[#F9FAFB] p-3 text-xs font-medium">
+                {departments.map((d) => (
+                  <div key={d.id} className="rounded-sm border border-border-default bg-[#F9FAFB] p-3 text-xs font-medium">
                     {d.name}
                   </div>
                 ))}
@@ -412,7 +629,108 @@ export default function OrganizationPage() {
           </div>
         )}
 
-        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
+        {managerModal && (
+          <ModalForm
+            title={`${copy.managerModalTitle} — ${managerModal.name}`}
+            isOpen={!!managerModal}
+            onClose={() => setManagerModal(null)}
+            onSubmit={saveManager}
+          >
+            <div>
+              <label className="block text-xs font-semibold text-text-secondary mb-1">{copy.managerField}</label>
+              <select
+                value={managerModal.managerId}
+                onChange={(e) => setManagerModal({ ...managerModal, managerId: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm text-text-secondary outline-none focus:border-brand-navy"
+              >
+                <option value="">{copy.managerNoManager}</option>
+                {employees
+                  .filter((emp) => emp.id !== managerModal.id)
+                  .map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <p className="text-xs leading-5 text-text-secondary">{copy.managerModalHint}</p>
+          </ModalForm>
+        )}
+
+        {orgModal && (
+          <ModalForm
+            title={
+              orgModal.kind === "department"
+                ? orgModal.id
+                  ? copy.editDepartmentTitle
+                  : copy.addDepartmentTitle
+                : orgModal.id
+                ? copy.editPositionTitle
+                : copy.addPositionTitle
+            }
+            isOpen={!!orgModal}
+            onClose={() => setOrgModal(null)}
+            onSubmit={saveOrg}
+          >
+            <div>
+              <label className="block text-xs font-semibold text-text-secondary mb-1">{copy.fieldName}</label>
+              <input
+                type="text"
+                value={orgModal.name}
+                onChange={(e) => setOrgModal({ ...orgModal, name: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm outline-none focus:border-brand-navy"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-text-secondary mb-1">{copy.fieldCode}</label>
+              <input
+                type="text"
+                value={orgModal.code}
+                onChange={(e) => setOrgModal({ ...orgModal, code: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm outline-none focus:border-brand-navy"
+              />
+            </div>
+            {orgModal.kind === "position" && (
+              <div>
+                <label className="block text-xs font-semibold text-text-secondary mb-1">{copy.fieldLevel}</label>
+                <input
+                  type="text"
+                  value={orgModal.level}
+                  onChange={(e) => setOrgModal({ ...orgModal, level: e.target.value })}
+                  className="h-10 w-full rounded-sm border border-border-default px-3 text-sm outline-none focus:border-brand-navy"
+                />
+              </div>
+            )}
+            {orgModal.kind === "position" && (
+              <div>
+                <label className="block text-xs font-semibold text-text-secondary mb-1">{copy.fieldDepartment}</label>
+                <select
+                  value={orgModal.departmentId}
+                  onChange={(e) => setOrgModal({ ...orgModal, departmentId: e.target.value })}
+                  className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm text-text-secondary outline-none focus:border-brand-navy"
+                >
+                  <option value="">—</option>
+                  {departments.map((dept) => (
+                    <option key={dept.id} value={dept.id}>
+                      {dept.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div>
+              <label className="block text-xs font-semibold text-text-secondary mb-1">{copy.fieldHrisId}</label>
+              <input
+                type="text"
+                value={orgModal.hrisId}
+                onChange={(e) => setOrgModal({ ...orgModal, hrisId: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm outline-none focus:border-brand-navy"
+              />
+            </div>
+          </ModalForm>
+        )}
+
+        {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

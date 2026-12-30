@@ -3,7 +3,7 @@
 **Project:** Corporate LMS (LMS-Projek)  
 **Backend:** Laravel 13 + PostgreSQL 16.16 (portable, port `5433`)  
 **Base Path:** `/api/v1`  
-**Auth:** Laravel Sanctum (Bearer Token)  
+**Auth:** Laravel Session & Cookie (same-origin via proxy Next.js)  
 **Branch:** `backend-dev`  
 **Status:** Active Development — siap untuk integrasi frontend
 
@@ -56,22 +56,22 @@ Response error:
 
 ## 🔐 Authentication
 
-Semua endpoint memerlukan token Sanctum kecuali yang disebutkan.
+Semua endpoint memerlukan autentikasi **session/cookie** (`laravel-session`) kecuali yang disebutkan. Login menyetel cookie sesi; kirim `withCredentials: true` pada setiap request. Dalam pengembangan Next.js, cookie sama origin karena `/api/v1/*` di-proxy ke backend (`rewrites`).
 
 **Header request:**
 ```
-Authorization: Bearer <token>
 Accept: application/json
 Content-Type: application/json
+Accept-Language: id | en
 ```
 
 ### Auth Endpoints
 
 | Method | Endpoint | Middleware | Deskripsi |
 |--------|----------|------------|-----------|
-| `POST` | `/auth/login` | — | Login dan dapatkan token Sanctum |
-| `POST` | `/auth/logout` | `auth` | Logout / hapus token aktif |
-| `GET` | `/users/me` | `auth` | Ambil data user yang sedang login |
+| `POST` | `/auth/login` | — | Login, setel cookie sesi + kirim `data.user` |
+| `POST` | `/auth/logout` | `auth` | Logout / hapus sesi aktif |
+| `GET` | `/users/me` | `auth` | Data user login + `scopes` cakupan aktif |
 
 ---
 
@@ -130,6 +130,7 @@ Content-Type: application/json
 | Method | Endpoint | Middleware | Deskripsi |
 |--------|----------|------------|-----------|
 | `GET` | `/sops` | `auth`, `permission:sop.view` | Daftar SOP |
+| `GET` | `/sop-categories` | `auth`, `permission:sop.view` | Daftar kategori SOP (kode, nama, risiko, jumlah SOP) |
 | `POST` | `/sops` | `auth`, `permission:sop.manage` | Buat SOP baru |
 | `GET` | `/sops/{id}` | `auth`, `permission:sop.view` | Detail SOP |
 | `PATCH` | `/sops/{id}` | `auth`, `permission:sop.manage` | Edit SOP |
@@ -163,6 +164,9 @@ Content-Type: application/json
 | `POST` | `/assessments/{id}/start` | `auth`, `scope:personal` | Mulai attempt assessment |
 | `GET` | `/assessments/{id}/attempts` | `auth`, `scope:personal` | Lihat history attempt |
 | `POST` | `/assessment-attempts/{attemptId}/submit` | `auth`, `scope:personal` | Submit jawaban assessment |
+| `PATCH` | `/assessments/{id}` | `auth`, `permission:assessment.manage` | Ubah assessment |
+| `DELETE` | `/assessments/{id}` | `auth`, `permission:assessment.manage` | Hapus assessment |
+| `GET` | `/assessment-results` | `auth`, `scope:team` | Hasil asesmen (scope team/department/global) |
 
 ---
 
@@ -262,6 +266,80 @@ Content-Type: application/json
 
 ---
 
+## 🏗️ Organization Management (CRUD)
+
+| Method | Endpoint | Middleware | Deskripsi |
+|--------|----------|-----------|-----------|
+| `GET` | `/departments` | `auth` | Daftar departemen |
+| `POST` | `/departments` | `auth`, `permission:org.manage_departments` | Buat departemen (`external_hris_id` wajib, unik) |
+| `PATCH` | `/departments/{id}` | `auth`, `permission:org.manage_departments` | Ubah departemen |
+| `DELETE` | `/departments/{id}` | `auth`, `permission:org.manage_departments` | Hapus departemen (409 bila masih ada karyawan/jabatan) |
+| `GET` | `/positions` | `auth` | Daftar jabatan |
+| `POST` | `/positions` | `auth`, `permission:org.manage_positions` | Buat jabatan (`external_hris_id` wajib, unik) |
+| `PATCH` | `/positions/{id}` | `auth`, `permission:org.manage_positions` | Ubah jabatan |
+| `DELETE` | `/positions/{id}` | `auth`, `permission:org.manage_positions` | Hapus jabatan (409 bila masih dipakai karyawan) |
+| `POST` | `/employees` | `auth`, `permission:org.manage_employees` | Tambah karyawan manual |
+| `PATCH` | `/employees/{id}` | `auth`, `permission:org.manage_employees` | Ubah data karyawan |
+| `DELETE` | `/employees/{id}` | `auth`, `permission:org.manage_employees` | Hapus karyawan (409 bila terikat SOP/penilaian) |
+
+---
+
+## 👥 System: Users, Roles & Permissions
+
+| Method | Endpoint | Middleware | Deskripsi |
+|--------|----------|-----------|-----------|
+| `GET` | `/users` | `auth`, `permission:system.users` | Daftar akun + peran (paginated) |
+| `POST` | `/users` | `auth`, `permission:system.users` | Buat akun (`email`, `password` min 8, `role_codes[]`) |
+| `PATCH` | `/users/{id}` | `auth`, `permission:system.users` | Ubah akun (email, password, bahasa, `is_active`, `role_codes[]`) |
+| `POST` | `/users/{id}/toggle-status` | `auth`, `permission:system.users` | Aktifkan / nonaktifkan akun |
+| `GET` | `/roles` | `auth`, `permission:system.roles_permissions` | Daftar peran + permission |
+| `POST` | `/roles` | `auth`, `permission:system.roles_permissions` | Buat peran (`name` wajib; `code` slug otomatis; `permission_codes[]`) |
+| `PATCH` | `/roles/{id}` | `auth`, `permission:system.roles_permissions` | Ubah peran (`name`, `description`, `default_scope`, `permission_codes[]`) |
+| `GET` | `/permissions` | `auth`, `permission:system.roles_permissions` | Daftar seluruh permission (untuk panel RBAC) |
+
+---
+
+## ⚙️ System Settings
+
+| Method | Endpoint | Middleware | Deskripsi |
+|--------|----------|-----------|-----------|
+| `GET` | `/system-settings` | `auth`, `permission:system.settings` | Daftar pengaturan sistem |
+| `PUT` | `/system-settings/{key}` | `auth`, `permission:system.settings` | Ubah / buat satu pengaturan (`value` wajib) |
+
+---
+
+## 🔄 HRIS Field Mapping
+
+| Method | Endpoint | Middleware | Deskripsi |
+|--------|----------|-----------|-----------|
+| `GET` | `/hris/field-mappings` | `auth`, `permission:hris.view_logs` | Daftar pemetaan field HRIS → LMS |
+| `POST` | `/hris/field-mappings` | `auth`, `permission:hris.sync` | Tambah pemetaan (`hris_field` unik) |
+| `PATCH` | `/hris/field-mappings/{id}` | `auth`, `permission:hris.sync` | Ubah pemetaan |
+| `DELETE` | `/hris/field-mappings/{id}` | `auth`, `permission:hris.sync` | Hapus pemetaan |
+
+---
+
+## 🏅 Certificate Templates
+
+| Method | Endpoint | Middleware | Deskripsi |
+|--------|----------|-----------|-----------|
+| `GET` | `/certificate-templates` | `auth`, `permission:certificate.manage` | Daftar template sertifikat |
+| `POST` | `/certificate-templates` | `auth`, `permission:certificate.manage` | Buat template (`code` unik, `template_storage_key`) |
+| `PATCH` | `/certificate-templates/{id}` | `auth`, `permission:certificate.manage` | Ubah template |
+| `DELETE` | `/certificate-templates/{id}` | `auth`, `permission:certificate.manage` | Hapus template (409 bila sudah dipakai sertifikat) |
+
+---
+
+## 📊 Dashboard, History & SOP Compliance
+
+| Method | Endpoint | Middleware | Deskripsi |
+|--------|----------|------------|-----------|
+| `GET` | `/dashboard/stats` | `auth`, `scope:personal` | Metrik dashboard sesuai **role** pengguna (`superadmin`/`hr`/`manager`/`employee`), dihitung dalam scope data aktif |
+| `GET` | `/my/history` | `auth`, `scope:personal` | Feed aktivitas pribadi (asesmen, kursus, SOP) |
+| `GET` | `/sop-compliance` | `auth`, `scope:team` | Laporan kepatuhan SOP (scope team/department/global) |
+
+---
+
 ## 🔒 Data Scope (RBAC)
 
 Scope akses data di enforce di sisi **server**:
@@ -277,33 +355,37 @@ Scope akses data di enforce di sisi **server**:
 
 ## ⚡ Contoh Request (cURL)
 
-### Login
+### Login (simpan cookie sesi ke file)
 ```bash
 curl -X POST http://192.168.102.34:8000/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@lms.com","password":"password"}'
+  -c cookies.txt \
+  -d '{"email":"admin@lms.local","password":"password"}'
 ```
 
-### GET SOP (dengan token)
+### GET SOP (dengan cookie sesi)
 ```bash
 curl -X GET http://192.168.102.34:8000/api/v1/sops \
-  -H "Authorization: Bearer <TOKEN>" \
+  -b cookies.txt \
   -H "Accept: application/json"
 ```
 
 ### Start Assessment
 ```bash
 curl -X POST http://192.168.102.34:8000/api/v1/assessments/1/start \
-  -H "Authorization: Bearer <TOKEN>" \
-  -H "Content-Type: application/json"
+  -b cookies.txt \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json"
 ```
 
 ---
 
 ## 🛡️ CORS
 
-Aktif untuk semua origin (`*`) selama development.  
+Origin yang diizinkan: `http://localhost:3000` dan `http://127.0.0.1:3000` dengan `supports_credentials: true`.  
 Path yang diizinkan: `api/*`, `sanctum/csrf-cookie`, `/api/v1/*`.
+
+> Dalam pengembangan Next.js, frontend memakai proxy same-origin (`rewrites` → `127.0.0.1:8000`), sehingga request lintas origin tidak terjadi. Daftar origin di atas berlaku bila frontend diakses langsung di port 3000.
 
 ---
 
@@ -313,10 +395,10 @@ Backend sudah diuji dengan PHPUnit:
 
 ```bash
 cd Backend
-C:/tools/php85/php.exe artisan test
+C:/xampp/php/php.exe artisan test
 ```
 
-Hasil terakhir: **7 tests, 21 assertions, semua passed.**
+Hasil terakhir: **28 tests, 163 assertions, semua passed.**
 
 ---
 
@@ -338,7 +420,7 @@ Backend/
 │   └── en/api.php                 # Bahasa Inggris
 ├── routes/api.php                 # Semua endpoint API /api/v1
 ├── config/cors.php                # Konfigurasi CORS
-├── config/database.php            # PostgreSQL port 5433
+├── config/database.php            # Konfigurasi database (PostgreSQL/SQLite via DB_CONNECTION)
 └── .env                           # Konfigurasi rahasia (tidak di-commit)
 ```
 
@@ -348,7 +430,7 @@ Backend/
 
 ```bash
 cd "C:/Users/Sechio/Documents/LMS/LMS-Projek/Backend"
-C:/tools/php85/php.exe artisan serve --host=0.0.0.0 --port=8000
+C:/xampp/php/php.exe artisan serve --host=0.0.0.0 --port=8000
 ```
 
 Akses dari laptop teman (jaringan WiFi sama):
@@ -360,4 +442,4 @@ http://192.168.102.34:8000/api/v1
 
 ---
 
-*Dokumentasi ini akan diperbarui seiring pertambahan endpoint baru (Course, Learning Path, Practical Evaluation, Competency).*
+*Dokumentasi ini mencakup seluruh endpoint aktif, termasuk modul Course, Learning Path, Practical Evaluation, dan Competency.*

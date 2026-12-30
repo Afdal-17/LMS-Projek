@@ -24,14 +24,33 @@ const translations = {
 
 type UploadModalProps = {
   title?: string;
-  onUpload: (file: File | null) => void;
+  /** Dipanggil saat tombol Unggah diklik dengan file terpilih. true = sukses, modal menutup diri. */
+  onSubmit: (file: File) => Promise<boolean> | boolean;
   onClose: () => void;
+  /** Field formulir tambahan (wajib isi metadata, dkk.) di antara dropzone dan progres. */
+  children?: React.ReactNode;
+  uploading?: boolean;
+  progress?: number;
 };
 
-export function UploadModal({ title, onUpload, onClose }: UploadModalProps) {
+export function UploadModal({ title, onSubmit, onClose, children, uploading = false, progress = 0 }: UploadModalProps) {
   const { locale } = useEmployeeLocale();
   const copy = translations[locale];
-  const [progress] = useState(60);
+  const [file, setFile] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const busy = uploading || submitting;
+
+  const handleSubmit = async () => {
+    if (!file || busy) return;
+    setSubmitting(true);
+    try {
+      const ok = await onSubmit(file);
+      if (ok) onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -48,20 +67,24 @@ export function UploadModal({ title, onUpload, onClose }: UploadModalProps) {
           </h2>
         </div>
 
-        <div className="p-6 space-y-6">
+        <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
           <label className="flex flex-col items-center justify-center border-2 border-dashed border-border-default rounded-md p-8 cursor-pointer hover:bg-surface-selected/30 transition-colors text-center">
-            <span className="text-sm font-semibold text-text-primary mb-1">{copy.dropzoneMain}</span>
+            <span className="text-sm font-semibold text-text-primary mb-1 break-all">
+              {file ? file.name : copy.dropzoneMain}
+            </span>
             <span className="text-xs text-text-secondary">{copy.dropzoneSub}</span>
-            <input 
-              type="file" 
-              className="hidden" 
+            <input
+              type="file"
+              accept=".pdf,application/pdf"
+              className="hidden"
               onChange={(e) => {
-                if (e.target.files?.[0]) {
-                  onUpload(e.target.files[0]);
-                }
-              }} 
+                const selected = e.target.files?.[0];
+                if (selected) setFile(selected);
+              }}
             />
           </label>
+
+          {children}
 
           <div className="space-y-2">
             <div className="flex justify-between text-xs font-medium text-text-secondary">
@@ -79,17 +102,16 @@ export function UploadModal({ title, onUpload, onClose }: UploadModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-sm border border-border-default bg-white px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-selected"
+            disabled={busy}
+            className="h-9 rounded-sm border border-border-default bg-white px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-selected disabled:cursor-not-allowed disabled:opacity-50"
           >
             {copy.cancel}
           </button>
           <button
             type="button"
-            onClick={() => {
-              onUpload(null);
-              onClose();
-            }}
-            className="h-9 rounded-sm bg-brand-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-sidebar"
+            onClick={() => void handleSubmit()}
+            disabled={!file || busy}
+            className="h-9 rounded-sm bg-brand-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-sidebar disabled:cursor-not-allowed disabled:opacity-50"
           >
             {copy.upload}
           </button>

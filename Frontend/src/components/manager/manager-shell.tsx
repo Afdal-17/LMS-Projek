@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Award,
   BookOpenCheck,
@@ -7,14 +9,18 @@ import {
   FileText,
   LayoutDashboard,
   Lightbulb,
+  PanelLeftClose,
+  PanelLeftOpen,
   UserRound,
   UsersRound,
 } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { MobileNav } from "@/components/ui/mobile-nav";
+import { NotificationBell } from "@/components/ui/notification-bell";
 import type { EmployeeLocale } from "@/lib/employee-locale";
+import { getCachedAuthUser, getUserDisplayInfo, type UserResponse } from "@/lib/authService";
 
 type ManagerPage =
   | "dashboard"
@@ -121,10 +127,16 @@ export function ManagerShell({
   pageTitle,
 }: ManagerShellProps) {
   const isIndonesian = locale === "id";
+  const [user, setUser] = useState<UserResponse | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    setUser(getCachedAuthUser());
+  }, []);
+  const { displayName, jobTitle, initials } = getUserDisplayInfo(user, "Manager", "Manager");
   const copy = {
     language: isIndonesian ? "Bahasa" : "Language",
     navigation: isIndonesian ? "Navigasi utama" : "Main navigation",
-    jobTitle: isIndonesian ? "Manager" : "Manager",
+    jobTitle,
   };
   const mobileItems = navigation.map(({ id, href, idLabel, enLabel, icon }) => ({
     active: id === activePage,
@@ -141,20 +153,21 @@ export function ManagerShell({
         locale={locale}
         onLocaleChange={onLocaleChange}
       />
+      <NotificationBell locale={locale} />
       <span
-        aria-label="Profil Rina Wulandari"
+        aria-label={`Profil ${displayName}`}
         className="flex size-8 items-center justify-center rounded-full bg-[#F3F4F6] text-xs font-medium text-text-primary"
         role="img"
-        title="Profil Rina Wulandari"
+        title={`Profil ${displayName}`}
       >
-        RW
+        {initials}
       </span>
     </div>
   );
 
   return (
     <div className="min-h-screen bg-white lg:flex" lang={locale}>
-      <aside className="hidden relative bg-brand-navy text-white lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[232px] lg:flex-col">
+      <aside className={`hidden relative bg-brand-navy text-white transition-all duration-200 lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:flex-col ${collapsed ? "lg:w-[72px]" : "lg:w-[232px]"}`}>
         {/* Foto latar sidebar (desain baru): overlay navy, foto tampil menyeluruh */}
         <span
           aria-hidden="true"
@@ -167,14 +180,24 @@ export function ManagerShell({
           }}
         />
 
-        <div className="relative flex h-14 items-center px-5">
-          <img
-            alt="Corporate LMS"
-            className="h-11 w-auto"
-            height={200}
-            src="/Sidebar.svg"
-            width={600}
-          />
+        <div className="relative flex h-14 items-center justify-between px-4">
+          {!collapsed && (
+            <img
+              alt="Corporate LMS"
+              className="h-11 w-auto"
+              height={200}
+              src="/Sidebar.svg"
+              width={600}
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => setCollapsed((v) => !v)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="rounded-sm p-1.5 text-[#D6E4F6] hover:bg-brand-sidebar hover:text-white"
+          >
+            {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+          </button>
         </div>
 
         <nav
@@ -195,20 +218,22 @@ export function ManagerShell({
                 {href ? (
                   <Link
                     aria-current={active ? "page" : undefined}
-                    className={className}
+                    className={`${className} ${collapsed ? "justify-center px-2" : ""}`}
                     href={href}
+                    title={label}
                   >
                     <Icon aria-hidden="true" className="size-4 shrink-0" />
-                    <span>{label}</span>
+                    {!collapsed && <span>{label}</span>}
                   </Link>
                 ) : (
                   <button
-                    className={`${className} w-full cursor-default text-left`}
+                    className={`${className} w-full cursor-default text-left ${collapsed ? "justify-center px-2" : ""}`}
                     disabled
+                    title={label}
                     type="button"
                   >
                     <Icon aria-hidden="true" className="size-4 shrink-0" />
-                    <span>{label}</span>
+                    {!collapsed && <span>{label}</span>}
                   </button>
                 )}
               </div>
@@ -216,14 +241,16 @@ export function ManagerShell({
           })}
         </nav>
 
-        <div className="relative hidden px-5 pb-8 pt-8 text-sm lg:mt-auto lg:block">
-          <p>Rina Wulandari</p>
-          <p className="mt-1 text-xs text-[#D6E4F6]">{copy.jobTitle}</p>
-        </div>
+        {!collapsed && (
+          <div className="relative hidden px-5 pb-8 pt-8 text-sm lg:mt-auto lg:block">
+            <p>{displayName}</p>
+            <p className="mt-1 text-xs text-[#D6E4F6]">{copy.jobTitle}</p>
+          </div>
+        )}
       </aside>
 
       <div
-        className={`min-w-0 flex-1 lg:ml-[232px] ${
+        className={`min-w-0 flex-1 transition-all duration-200 ${collapsed ? "lg:ml-[72px]" : "lg:ml-[232px]"} ${
           aside ? "xl:grid xl:grid-cols-[minmax(0,1fr)_320px]" : ""
         }`}
       >
@@ -233,7 +260,7 @@ export function ManagerShell({
               actions={headerActions}
               footer={
                 <>
-                  <p>Rina Wulandari</p>
+                  <p>{displayName}</p>
                   <p className="mt-1 text-xs text-[#D6E4F6]">{copy.jobTitle}</p>
                 </>
               }

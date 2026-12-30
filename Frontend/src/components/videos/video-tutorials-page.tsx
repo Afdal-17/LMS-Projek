@@ -1,248 +1,214 @@
 "use client";
 
-import { Play } from "lucide-react";
-import { useState } from "react";
+import { ExternalLink, Play, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { EmployeeShell } from "@/components/layout/employee-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
-import { FilterTrigger } from "@/components/ui/filter-trigger";
 import { Toast } from "@/components/ui/toast";
 import { EmptyState } from "@/components/ui/empty-error-state";
+import { courseService } from "@/lib/courseService";
+import { getApiErrorMessage } from "@/lib/api";
 
-const videoLibrary = {
-  id: [
-    {
-      title: "Mengenal Sistem LMS",
-      titleEn: "Getting to Know the LMS",
-      duration: "04:30",
-      category: "lms",
-      progress: 42,
-      thumbnail: "lms",
-    },
-    {
-      title: "Cara Mengikuti Pelatihan",
-      titleEn: "How to Take a Course",
-      duration: "06:15",
-      category: "training",
-      progress: 0,
-      thumbnail: "training",
-    },
-    {
-      title: "Cara Mengakses SOP",
-      titleEn: "How to Access SOPs",
-      duration: "03:45",
-      category: "sop",
-      progress: 0,
-      thumbnail: "sop",
-    },
-    {
-      title: "Panduan Asesmen Online",
-      titleEn: "Online Assessment Guide",
-      duration: "05:20",
-      category: "assessment",
-      progress: 0,
-      thumbnail: "assessment",
-    },
-  ],
-  en: [
-    {
-      title: "Mengenal Sistem LMS",
-      titleEn: "Getting to Know the LMS",
-      duration: "04:30",
-      category: "lms",
-      progress: 42,
-      thumbnail: "lms",
-    },
-    {
-      title: "Cara Mengikuti Pelatihan",
-      titleEn: "How to Take a Course",
-      duration: "06:15",
-      category: "training",
-      progress: 0,
-      thumbnail: "training",
-    },
-    {
-      title: "Cara Mengakses SOP",
-      titleEn: "How to Access SOPs",
-      duration: "03:45",
-      category: "sop",
-      progress: 0,
-      thumbnail: "sop",
-    },
-    {
-      title: "Panduan Asesmen Online",
-      titleEn: "Online Assessment Guide",
-      duration: "05:20",
-      category: "assessment",
-      progress: 0,
-      thumbnail: "assessment",
-    },
-  ],
-} as const;
-
-type VideoCategory =
-  | "all"
-  | (typeof videoLibrary.id)[number]["category"];
-type ThumbnailKind = (typeof videoLibrary.id)[number]["thumbnail"];
+interface VideoMaterial {
+  id: string;
+  lessonId: string;
+  title: string;
+  courseTitle: string;
+  durationSeconds?: number | null;
+  thumbnailUrl?: string | null;
+  url?: string | null;
+  isExternalPlatform?: boolean;
+  embedUrl?: string | null;
+  lastPositionSeconds?: number;
+  isCompleted?: boolean;
+}
 
 const translations = {
   id: {
     pageTitle: "Video Tutorial",
-    subtitle: "Panduan visual untuk menggunakan sistem dan prosedur kerja.",
-    category: "Kategori",
-    allCategories: "Semua kategori",
-    categories: {
-      lms: "Sistem LMS",
-      training: "Pelatihan",
-      sop: "SOP",
-      assessment: "Asesmen",
-    },
-    progress: (title: string, value: number) =>
-      `Progres menonton ${title}: ${value}%`,
-    play: (title: string) => `Putar ${title}`,
-    unavailable: (title: string) =>
-      `Video "${title}" belum terhubung ke layanan LMS.`,
-    closeNotice: "Tutup pemberitahuan",
-    close: "Tutup",
-    empty: "Tidak ada video untuk kategori ini.",
+    subtitle: "Panduan visual dan materi video dari kursus yang tersedia.",
+    loading: "Memuat daftar video...",
+    empty: "Belum ada materi video yang tersedia di server.",
+    loadFailed: "Gagal memuat materi video.",
+    noUrl: "Tautan berkas video belum tersedia untuk materi ini.",
+    resumeAt: (sec: number) => `Lanjutkan dari ${Math.floor(sec / 60)}m ${sec % 60}d`,
+    closePlayer: "Tutup pemutar",
+    openExternal: "Buka di tab baru",
+    completedBadge: "Selesai",
   },
   en: {
     pageTitle: "Video Tutorials",
-    subtitle: "Visual guides for using the system and work procedures.",
-    category: "Category",
-    allCategories: "All categories",
-    categories: {
-      lms: "LMS",
-      training: "Training",
-      sop: "SOP",
-      assessment: "Assessment",
-    },
-    progress: (title: string, value: number) =>
-      `Watch progress for ${title}: ${value}%`,
-    play: (title: string) => `Play ${title}`,
-    unavailable: (title: string) =>
-      `"${title}" is not connected to the LMS yet.`,
-    closeNotice: "Close notification",
-    close: "Close",
-    empty: "There are no videos in this category.",
+    subtitle: "Visual guides and video materials from available courses.",
+    loading: "Loading videos...",
+    empty: "No video materials available on the server yet.",
+    loadFailed: "Failed to load video materials.",
+    noUrl: "Video file link is not available for this material yet.",
+    resumeAt: (sec: number) => `Resume from ${Math.floor(sec / 60)}m ${sec % 60}s`,
+    closePlayer: "Close player",
+    openExternal: "Open in new tab",
+    completedBadge: "Completed",
   },
 } as const;
 
-function VideoThumbnail({ kind }: { kind: ThumbnailKind }) {
-  return (
-    <div className="relative aspect-video overflow-hidden rounded-sm border border-border-default">
-      <svg
-        aria-hidden="true"
-        className="h-full w-full"
-        fill="none"
-        viewBox="0 0 320 180"
-      >
-        {kind === "lms" && (
-          <>
-            <path d="M0 0h320v180H0z" fill="#6CC1F2" />
-            <path d="M75 26h168v112H75z" fill="#142B4A" />
-            <path d="M81 32h156v94H81z" fill="#F8FAFC" />
-            <path d="M139 138h40v10h-40z" fill="#142B4A" />
-            <path d="M120 148h78v7h-78z" fill="#1E3A5F" />
-            <path d="M95 44h44v8H95zM95 58h57v5H95z" fill="#2563EB" />
-            <path d="M96 76h52v36H96z" fill="#EAF1FC" />
-            <path d="M158 44h67v28h-67z" fill="#DCFCE7" />
-            <path d="M166 52h48v5h-48zM166 62h33v4h-33z" fill="#15803D" />
-            <circle cx="185" cy="93" r="18" fill="#FEE2E2" />
-            <path d="M179 83v20l16-10-16-10Z" fill="#B91C1C" />
-            <path d="M49 121h24v34H49z" fill="#1E3A5F" />
-            <path d="M54 126h14v22H54z" fill="#DCFCE7" />
-            <path d="M255 94h15v50h-15z" fill="#15803D" />
-            <path d="M248 94h29l-15-28-14 28Z" fill="#DCFCE7" />
-            <circle cx="53" cy="57" r="12" fill="#FBBF24" />
-            <path d="M53 38v-6m0 50v-6m19-19h-6m-20 0h-6" stroke="#F59E0B" strokeWidth="3" />
-          </>
-        )}
-        {kind === "training" && (
-          <>
-            <path d="M0 0h320v180H0z" fill="#E5E7EB" />
-            <path d="M0 0h320v103H0z" fill="#F3F4F6" />
-            <path d="M20 14h72v75H20zM101 14h78v75h-78z" fill="#D6E4F6" />
-            <path d="M28 22h56v57H28zM109 22h62v57h-62z" fill="#B8CEE9" />
-            <path d="M190 0v103m57-103v103" stroke="#fff" strokeWidth="5" />
-            <path d="M0 105h320v75H0z" fill="#8B6547" />
-            <path d="M72 92h180v39H72z" fill="#A87955" />
-            <path d="M96 89c0-22 12-36 29-36s27 14 27 36v10H96V89Z" fill="#1E3A5F" />
-            <circle cx="125" cy="44" r="14" fill="#C98D65" />
-            <path d="M169 95c0-19 11-31 25-31s25 12 25 31v10h-50V95Z" fill="#64748B" />
-            <circle cx="194" cy="53" r="13" fill="#D7A27D" />
-            <path d="M230 99c0-18 10-29 23-29s23 11 23 29v8h-46v-8Z" fill="#B91C1C" />
-            <circle cx="253" cy="61" r="12" fill="#E0B08D" />
-            <path d="M127 100h33m-42 14h112" stroke="#F3F4F6" strokeWidth="4" />
-            <path d="M18 98h20v48H18z" fill="#15803D" />
-            <path d="M9 99h37L28 63 9 99Z" fill="#DCFCE7" />
-          </>
-        )}
-        {kind === "sop" && (
-          <>
-            <path d="M0 0h320v180H0z" fill="#F8FAFC" />
-            <path d="M40 23h154v112H40z" fill="#142B4A" />
-            <path d="M46 29h142v96H46z" fill="#fff" />
-            <path d="M88 135h58v9H88zM73 144h88v7H73z" fill="#1E3A5F" />
-            <path d="M58 42h56v30H58z" fill="#EAF1FC" />
-            <path d="M65 48h36v6H65zm0 11h28v4H65z" fill="#2563EB" />
-            <path d="M122 42h54v30h-54z" fill="#DCFCE7" />
-            <path d="M129 50h39v5h-39zm0 10h29v4h-29z" fill="#15803D" />
-            <path d="M58 81h118v34H58z" fill="#F3F4F6" />
-            <path d="M66 89h92v4H66zm0 9h75v4H66zm0 9h84v4H66z" fill="#9CA3AF" />
-            <path d="M211 115h45V58h-45z" fill="#FBBF24" />
-            <path d="M218 65h31v7h-31zm0 13h31v7h-31zm0 13h22v7h-22z" fill="#fff" />
-            <path d="M263 124h38V84h-38z" fill="#B8CEE9" />
-            <path d="M271 91h22v5h-22zm0 10h17v4h-17z" fill="#142B4A" />
-            <circle cx="230" cy="148" r="14" fill="#D6E4F6" />
-            <path d="M210 180c0-17 8-25 20-25s20 8 20 25h-40Z" fill="#2563EB" />
-          </>
-        )}
-        {kind === "assessment" && (
-          <>
-            <path d="M0 0h320v180H0z" fill="#253238" />
-            <path d="M0 0h320v116H0z" fill="#303B46" />
-            <path d="m20 25 17 10-10 13m28-27 6 14-12 9m56-20-10 11 13 11m44-20-14 6 6 13m54-24 13 10-8 12m37-15-9 13" stroke="#F8FAFC" strokeWidth="2" />
-            <path d="M41 83h47m-24-20v40m29-25h42m-21-19v38m78-23h40" stroke="#D6E4F6" strokeWidth="2" />
-            <path d="M72 120h177l28 47H44l28-47Z" fill="#111827" />
-            <path d="M90 124h141l17 32H72l18-32Z" fill="#4B5563" />
-            <path d="M100 133h119v18H100z" fill="#1E3A5F" />
-            <path d="M112 139h89v5h-89z" fill="#D6E4F6" />
-            <circle cx="270" cy="37" r="17" fill="#C98D65" />
-            <path d="M243 102c0-29 11-48 28-48s28 19 28 48v20h-56v-20Z" fill="#B91C1C" />
-            <path d="M252 26c2-17 30-20 38-3l-9-3-18 9-11-3Z" fill="#111827" />
-          </>
-        )}
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center">
-        <span className="flex size-10 items-center justify-center rounded-full bg-brand-navy text-white">
-          <Play aria-hidden="true" className="ml-0.5 size-4 fill-current" />
-        </span>
-      </span>
-    </div>
-  );
+function formatDuration(seconds?: number | null): string | null {
+  if (!seconds || seconds <= 0) return null;
+  const hrs = Math.floor(seconds / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  const secs = Math.floor(seconds % 60);
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function getEmbedInfo(url?: string | null): { embedUrl: string | null; youtubeThumb: string | null; isDirectVideo: boolean } {
+  if (!url) return { embedUrl: null, youtubeThumb: null, isDirectVideo: false };
+
+  const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{11})/);
+  if (ytMatch) {
+    return {
+      embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1`,
+      youtubeThumb: `https://img.youtube.com/vi/${ytMatch[1]}/hqdefault.jpg`,
+      isDirectVideo: false,
+    };
+  }
+
+  const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (vimeoMatch) {
+    return {
+      embedUrl: `https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1`,
+      youtubeThumb: null,
+      isDirectVideo: false,
+    };
+  }
+
+  const isDirectVideo = /\.(mp4|webm|mov|ogg)(\?.*)?$/i.test(url) || url.includes("/api/v1/materials/");
+  return { embedUrl: null, youtubeThumb: null, isDirectVideo };
 }
 
 export default function VideoTutorialsPage() {
   const { locale, setLocale } = useEmployeeLocale();
-  const [category, setCategory] = useState<VideoCategory>("all");
+  const [videos, setVideos] = useState<VideoMaterial[]>([]);
+  const [loading, setLoading] = useState(true);
   const [actionNotice, setActionNotice] = useState("");
+  const [activeVideo, setActiveVideo] = useState<VideoMaterial | null>(null);
+  const lastSavedRef = useRef<number>(0);
   const copy = translations[locale];
-  const videos = videoLibrary[locale].filter(
-    (video) => category === "all" || video.category === category,
-  );
 
-  function handleCategoryChange(value: string) {
-    switch (value) {
-      case "lms":
-      case "training":
-      case "sop":
-      case "assessment":
-        setCategory(value);
-        break;
-      default:
-        setCategory("all");
+  useEffect(() => {
+    setLoading(true);
+    Promise.all([
+      courseService.getCourses({ status: "published", per_page: 50 }),
+      courseService.getMyLessonProgress({ per_page: 100 }).catch(() => ({ data: [] })),
+    ])
+      .then(async ([coursesRes, progressRes]) => {
+        const progressMap = new Map<string, number>();
+        const completedSet = new Set<string>();
+        for (const p of progressRes?.data ?? []) {
+          if (p.lesson_id && p.is_completed) {
+            completedSet.add(p.lesson_id);
+          }
+          if (p.lesson_id && !p.is_completed && typeof p.last_position_seconds === "number" && p.last_position_seconds > 0) {
+            progressMap.set(p.lesson_id, p.last_position_seconds);
+          }
+        }
+
+        const list = coursesRes?.data ?? [];
+        const courseBatches = await Promise.all(
+          list.map(async (course: { id: string; title: string }) => {
+            try {
+              const lessonsRes = await courseService.getLessons(course.id);
+              const lessons = lessonsRes?.data ?? [];
+              const lessonBatches = await Promise.all(
+                lessons.map(async (lesson: { id: string; title?: string; title_id?: string; content_type?: string; duration_seconds?: number | null }) => {
+                  const items: VideoMaterial[] = [];
+                  let hasMaterialVideo = false;
+                  try {
+                    const matsRes = await courseService.getMaterials(lesson.id);
+                    for (const m of matsRes?.data ?? []) {
+                      const targetUrl = m.external_url || m.download_url || m.file_url || null;
+                      const isVideo =
+                        Boolean(m.external_url) ||
+                        m.mime_type?.startsWith("video/") ||
+                        m.material_type === "video" ||
+                        /\.(mp4|webm|mov|avi)$/i.test(m.original_name || "");
+                      if (isVideo) {
+                        hasMaterialVideo = true;
+                        const { embedUrl, youtubeThumb, isDirectVideo } = getEmbedInfo(targetUrl);
+                        items.push({
+                          id: m.id,
+                          lessonId: lesson.id,
+                          title: m.original_name || m.title || lesson.title || course.title,
+                          courseTitle: course.title,
+                          durationSeconds: m.duration_seconds ?? lesson.duration_seconds ?? null,
+                          thumbnailUrl: m.thumbnail_url || youtubeThumb || null,
+                          url: targetUrl,
+                          embedUrl,
+                          isExternalPlatform: Boolean(m.external_url && !embedUrl && !isDirectVideo),
+                          lastPositionSeconds: progressMap.get(lesson.id) ?? 0,
+                          isCompleted: completedSet.has(lesson.id),
+                        });
+                      }
+                    }
+                  } catch {
+                    // ignore material fetch error
+                  }
+                  if (lesson.content_type === "video" && !hasMaterialVideo) {
+                    items.push({
+                      id: lesson.id,
+                      lessonId: lesson.id,
+                      title: lesson.title || lesson.title_id || course.title,
+                      courseTitle: course.title,
+                      durationSeconds: lesson.duration_seconds ?? null,
+                      lastPositionSeconds: progressMap.get(lesson.id) ?? 0,
+                      isCompleted: completedSet.has(lesson.id),
+                    });
+                  }
+                  return items;
+                })
+              );
+              return lessonBatches.flat();
+            } catch {
+              return [] as VideoMaterial[];
+            }
+          })
+        );
+        setVideos(courseBatches.flat());
+      })
+      .catch((err) => {
+        setVideos([]);
+        setActionNotice(getApiErrorMessage(err, copy.loadFailed));
+      })
+      .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale]);
+
+  const savePosition = (lessonId: string, seconds: number, completed = false) => {
+    const rounded = Math.max(0, Math.floor(seconds));
+    courseService
+      .updateMyLessonProgress(lessonId, {
+        last_position_seconds: rounded,
+        ...(completed ? { is_completed: true, status: "completed" } : {}),
+      })
+      .catch(() => {});
+    setVideos((prev) =>
+      prev.map((v) => (v.lessonId === lessonId ? { ...v, lastPositionSeconds: rounded } : v))
+    );
+  };
+
+  const handleCardClick = (video: VideoMaterial) => {
+    if (!video.url) {
+      setActionNotice(copy.noUrl);
+      return;
     }
-  }
+    if (video.isExternalPlatform) {
+      window.open(video.url, "_blank", "noopener,noreferrer");
+      void courseService.completeLesson(video.lessonId).catch(() => {});
+      return;
+    }
+    lastSavedRef.current = 0;
+    setActiveVideo(video);
+  };
 
   return (
     <EmployeeShell
@@ -256,63 +222,141 @@ export default function VideoTutorialsPage() {
     >
       <p className="text-sm leading-5 text-text-secondary">{copy.subtitle}</p>
 
-      <label className="mt-6 inline-flex">
-        <span className="sr-only">{copy.category}</span>
-        <select
-          aria-label={copy.category}
-          className="h-9 min-w-[152px] rounded-sm border-0 bg-[#F3F4F6] px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
-          onChange={(event) => handleCategoryChange(event.target.value)}
-          value={category}
-        >
-          <option value="all">{copy.category}</option>
-          <option value="lms">{copy.categories.lms}</option>
-          <option value="training">{copy.categories.training}</option>
-          <option value="sop">{copy.categories.sop}</option>
-          <option value="assessment">{copy.categories.assessment}</option>
-        </select>
-      </label>
-
-      {videos.length > 0 ? (
+      {loading ? (
+        <p className="mt-6 text-sm text-text-secondary">{copy.loading}</p>
+      ) : videos.length > 0 ? (
         <ul className="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
           {videos.map((video) => {
-            const title = locale === "id" ? video.title : video.titleEn;
+            const durLabel = formatDuration(video.durationSeconds);
 
             return (
-              <li className="min-w-0" key={video.category}>
+              <li className="min-w-0" key={video.id}>
                 <button
-                  aria-label={copy.play(title)}
-                  className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
-                  onClick={() => setActionNotice(copy.unavailable(title))}
+                  className="group relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-sm border border-border-default bg-[#142B4A] text-white"
+                  onClick={() => handleCardClick(video)}
                   type="button"
                 >
-                  <VideoThumbnail kind={video.thumbnail} />
+                  {video.thumbnailUrl ? (
+                    <img
+                      src={video.thumbnailUrl}
+                      alt={video.title}
+                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                    />
+                  ) : video.url && !video.embedUrl && !video.isExternalPlatform ? (
+                    <video
+                      src={`${video.url}#t=1`}
+                      preload="metadata"
+                      muted
+                      playsInline
+                      className="h-full w-full object-cover"
+                    />
+                  ) : null}
+
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/20 transition-colors group-hover:bg-black/35">
+                    <span className="flex size-10 items-center justify-center rounded-full bg-white text-brand-navy shadow">
+                      {video.isExternalPlatform ? (
+                        <ExternalLink className="size-4" />
+                      ) : (
+                        <Play className="ml-0.5 size-4 fill-current" />
+                      )}
+                    </span>
+                  </span>
+
+                  {durLabel && (
+                    <span className="absolute bottom-2 right-2 rounded-sm bg-black/75 px-1.5 py-0.5 text-[11px] font-medium text-white">
+                      {durLabel}
+                    </span>
+                  )}
                 </button>
-                <h2 className="mt-3 text-sm font-semibold leading-5 text-text-primary">
-                  {title}
-                </h2>
-                <p className="mt-1 text-xs leading-[18px] text-text-secondary">
-                  {locale === "id" ? "Durasi" : "Duration"} {video.duration}
-                </p>
-                <div
-                  aria-label={copy.progress(title, video.progress)}
-                  aria-valuemax={100}
-                  aria-valuemin={0}
-                  aria-valuenow={video.progress}
-                  className="mt-3 h-1 w-full overflow-hidden bg-[#E5E7EB]"
-                  role="progressbar"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="block h-full bg-brand-navy"
-                    style={{ width: `${video.progress}%` }}
-                  />
+                <h2 className="mt-3 text-sm font-semibold leading-5 text-text-primary">{video.title}</h2>
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <p className="text-xs text-text-secondary">{video.courseTitle}</p>
+                  {video.isCompleted && (
+                    <span className="rounded-sm bg-[#DCFCE7] px-1.5 py-0.5 text-[11px] font-medium text-[#15803D]">
+                      {copy.completedBadge}
+                    </span>
+                  )}
                 </div>
+                {!video.isCompleted && !video.isExternalPlatform && !video.embedUrl && video.lastPositionSeconds && video.lastPositionSeconds > 0 ? (
+                  <p className="mt-1 text-xs font-medium text-action-link">
+                    {copy.resumeAt(video.lastPositionSeconds)}
+                  </p>
+                ) : null}
               </li>
             );
           })}
         </ul>
       ) : (
-        <EmptyState message={copy.empty} />
+        <div className="mt-6">
+          <EmptyState message={copy.empty} />
+        </div>
+      )}
+
+      {activeVideo && activeVideo.url && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeVideo.title}
+        >
+          <div className="w-full max-w-4xl rounded-sm bg-white p-4 shadow-lg">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="truncate text-base font-semibold text-text-primary">{activeVideo.title}</h3>
+                <p className="text-xs text-text-secondary">{activeVideo.courseTitle}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={activeVideo.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-action-link hover:underline"
+                >
+                  {copy.openExternal}
+                </a>
+                <button
+                  type="button"
+                  aria-label={copy.closePlayer}
+                  onClick={() => setActiveVideo(null)}
+                  className="rounded-sm p-1.5 text-text-secondary hover:bg-surface-selected"
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
+            </div>
+
+            {activeVideo.embedUrl ? (
+              <iframe
+                src={activeVideo.embedUrl}
+                title={activeVideo.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                className="aspect-video w-full rounded-sm bg-black"
+              />
+            ) : (
+              <video
+                controls
+                autoPlay
+                className="aspect-video w-full rounded-sm bg-black"
+                src={activeVideo.url}
+                onLoadedMetadata={(e) => {
+                  if (activeVideo.lastPositionSeconds && activeVideo.lastPositionSeconds > 0) {
+                    e.currentTarget.currentTime = activeVideo.lastPositionSeconds;
+                  }
+                }}
+                onTimeUpdate={(e) => {
+                  const nowSec = Math.floor(e.currentTarget.currentTime);
+                  if (nowSec - lastSavedRef.current >= 5) {
+                    lastSavedRef.current = nowSec;
+                    savePosition(activeVideo.lessonId, nowSec);
+                  }
+                }}
+                onPause={(e) => savePosition(activeVideo.lessonId, e.currentTarget.currentTime)}
+                onEnded={(e) => savePosition(activeVideo.lessonId, e.currentTarget.currentTime, true)}
+              />
+            )}
+          </div>
+        </div>
       )}
 
       {actionNotice && <Toast message={actionNotice} type="warning" onClose={() => setActionNotice("")} />}

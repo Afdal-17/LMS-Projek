@@ -26,7 +26,7 @@ class UserEmployeeSeeder extends Seeder
                 'employee' => [
                     'external_hris_id' => 'HRIS-0001',
                     'employee_number' => 'EMP-0001',
-                    'full_name' => 'Super Administrator',
+                    'full_name' => 'Rina Wibowo',
                     'department' => 'HR',
                     'position' => 'HR_MGR',
                     'work_location' => 'Head Office',
@@ -36,12 +36,12 @@ class UserEmployeeSeeder extends Seeder
             [
                 'email' => 'hr.manager@lms.local',
                 'role' => 'hr',
-                'scope_type' => 'department',
-                'scope_department' => 'HR',
+                'scope_type' => 'global',
+                'scope_department' => null,
                 'employee' => [
                     'external_hris_id' => 'HRIS-0002',
                     'employee_number' => 'EMP-0002',
-                    'full_name' => 'HR Manager',
+                    'full_name' => 'Nadia Putri',
                     'department' => 'HR',
                     'position' => 'HR_MGR',
                     'work_location' => 'Head Office',
@@ -56,7 +56,7 @@ class UserEmployeeSeeder extends Seeder
                 'employee' => [
                     'external_hris_id' => 'HRIS-0003',
                     'employee_number' => 'EMP-0003',
-                    'full_name' => 'IT Manager',
+                    'full_name' => 'Andi Saputra',
                     'department' => 'IT',
                     'position' => 'IT_MGR',
                     'work_location' => 'Head Office',
@@ -71,7 +71,7 @@ class UserEmployeeSeeder extends Seeder
                 'employee' => [
                     'external_hris_id' => 'HRIS-0004',
                     'employee_number' => 'EMP-0004',
-                    'full_name' => 'IT Developer',
+                    'full_name' => 'Budi Santoso',
                     'department' => 'IT',
                     'position' => 'IT_DEV',
                     'work_location' => 'Head Office',
@@ -86,7 +86,7 @@ class UserEmployeeSeeder extends Seeder
                 'employee' => [
                     'external_hris_id' => 'HRIS-0005',
                     'employee_number' => 'EMP-0005',
-                    'full_name' => 'Operations Manager',
+                    'full_name' => 'Hendra Wijaya',
                     'department' => 'OPS',
                     'position' => 'OPS_MGR',
                     'work_location' => 'Plant 1',

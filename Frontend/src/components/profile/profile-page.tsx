@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useState, useEffect } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import { EmployeeShell } from "@/components/layout/employee-shell";
 import { ManagerShell } from "@/components/manager/manager-shell";
 import { SuperadminShell } from "@/components/superadmin/superadmin-shell";
 import { HrShell } from "@/components/hr/hr-shell";
 import { useEmployeeLocale, type EmployeeLocale } from "@/lib/employee-locale";
 import { Toast } from "@/components/ui/toast";
+import { authService, type UserResponse } from "@/lib/authService";
 
 const translations = {
   id: {
@@ -127,38 +128,82 @@ const translations = {
 } as const;
 
 export default function ProfilePage() {
+  const router = useRouter();
   const { locale, setLocale } = useEmployeeLocale();
   const searchParams = useSearchParams();
-  const isManager = searchParams.get("role") === "manager";
-  const isSuperadmin = searchParams.get("role") === "superadmin";
-  const isHr = searchParams.get("role") === "hr";
+  const roleParam = searchParams.get("role");
   const [actionNotice, setActionNotice] = useState("");
+  const [currentUser, setCurrentUser] = useState<UserResponse | null>(null);
+  const [loadingUser, setLoadingUser] = useState(true);
+
+  useEffect(() => {
+    authService
+      .getCurrentUser()
+      .then((user) => {
+        setCurrentUser(user);
+      })
+      .catch(() => {
+        setCurrentUser(null);
+      })
+      .finally(() => {
+        setLoadingUser(false);
+      });
+  }, []);
+
   const copy = translations[locale];
-  const data = isSuperadmin
-    ? copy.superadminData
-    : isHr
-      ? copy.hrData
-      : isManager
-        ? copy.managerData
-        : copy.employee;
+
+  const roleCodes = (currentUser?.roles ?? []).map((r) => r.code?.toLowerCase());
+  const isSuperadmin = roleCodes.length > 0 ? roleCodes.includes("superadmin") || roleCodes.includes("admin") : roleParam === "superadmin";
+  const isHr = roleCodes.length > 0 ? !isSuperadmin && roleCodes.includes("hr") : roleParam === "hr";
+  const isManager = roleCodes.length > 0 ? !isSuperadmin && !isHr && roleCodes.includes("manager") : roleParam === "manager";
+
+  const fullName = loadingUser ? "..." : currentUser?.employee?.full_name || currentUser?.email || "—";
+  const email = loadingUser ? "..." : currentUser?.employee?.work_email || currentUser?.email || "—";
+  const department = loadingUser ? "..." : currentUser?.employee?.department?.name || "—";
+  const jobTitle = loadingUser ? "..." : currentUser?.employee?.position?.name || currentUser?.roles?.[0]?.name || "—";
+  const manager =
+    loadingUser
+      ? "..."
+      : currentUser?.employee?.managed_by?.[0]?.full_name ||
+        currentUser?.employee?.managedBy?.[0]?.full_name ||
+        "—";
+
   // Frame: role manager & HR memakai label "Atasan"; karyawan & superadmin memakai "Manager".
   const managerRowLabel = isManager || isHr ? copy.fields.manager : copy.fields.managerLabel;
   const pageTitle = isHr ? copy.pageTitleHr : copy.pageTitle;
   const contactNote = isHr ? copy.contactSuperadmin : copy.contactHr;
-  const statusValue = isHr ? copy.permanentEmployee : copy.active;
+  const statusValue = loadingUser
+    ? "..."
+    : currentUser
+      ? currentUser.is_active
+        ? copy.active
+        : locale === "id"
+          ? "Nonaktif"
+          : "Inactive"
+      : "—";
   const statusAsBadge = !isHr;
 
   const employeeRows = [
-    { label: copy.fields.fullName, value: data.fullName },
-    { label: copy.fields.email, value: data.email },
-    { label: copy.fields.department, value: data.department },
-    { label: copy.fields.jobTitle, value: data.jobTitle },
-    { label: managerRowLabel, value: data.manager },
+    { label: copy.fields.fullName, value: fullName },
+    { label: copy.fields.email, value: email },
+    { label: copy.fields.department, value: department },
+    { label: copy.fields.jobTitle, value: jobTitle },
+    { label: managerRowLabel, value: manager },
   ];
 
   const handleLocaleChange = (nextLocale: EmployeeLocale) => {
     setLocale(nextLocale);
     setActionNotice("");
+  };
+
+  const handleLogout = async () => {
+    try {
+      await authService.logout();
+    } catch {
+      // ignore logout errors and clear local storage
+      localStorage.removeItem("auth_user");
+    }
+    router.push("/login");
   };
 
   const profileContent = (
@@ -168,6 +213,7 @@ export default function ProfilePage() {
       copy={copy}
       employeeRows={employeeRows}
       locale={locale}
+      onLogout={handleLogout}
       setActionNotice={setActionNotice}
       setLocale={setLocale}
       statusAsBadge={statusAsBadge}
@@ -214,6 +260,7 @@ function ProfileContent({
   copy,
   employeeRows,
   locale,
+  onLogout,
   setActionNotice,
   setLocale,
   statusAsBadge,
@@ -224,6 +271,7 @@ function ProfileContent({
   copy: typeof translations["id"] | typeof translations["en"];
   employeeRows: { label: string; value: string }[];
   locale: "id" | "en";
+  onLogout: () => void;
   setActionNotice: (val: string) => void;
   setLocale: (locale: "id" | "en") => void;
   statusAsBadge: boolean;
@@ -315,7 +363,7 @@ function ProfileContent({
         </h2>
         <button
           className="rounded-sm border border-border-default px-3 py-2 text-sm text-text-primary hover:bg-[#F9FAFB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
-          onClick={() => setActionNotice(copy.logoutUnavailable)}
+          onClick={onLogout}
           type="button"
         >
           {copy.logout}

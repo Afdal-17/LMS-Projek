@@ -1,290 +1,359 @@
 "use client";
 
-import { useState, type ChangeEvent } from "react";
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
-import { ManagerShell } from "@/components/manager/manager-shell";
+import { useEffect, useState } from "react";
+import { ManagerShell } from "./manager-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { EmptyState } from "@/components/ui/empty-error-state";
 import { Toast } from "@/components/ui/toast";
+import { evaluationService } from "@/lib/evaluationService";
+import { authService } from "@/lib/authService";
+import { getApiErrorMessage } from "@/lib/api";
 
-type CriterionId =
-  | "initialCheck"
-  | "goodsReceiving"
-  | "storage"
-  | "inventory"
-  | "safety"
-  | "accuracy";
+interface RubricCriterion {
+  key?: string;
+  code?: string;
+  label_id?: string;
+  label_en?: string;
+  label?: string;
+  max_score?: number;
+}
 
-const criteria: { id: CriterionId; idLabel: string; enLabel: string }[] = [
-  {
-    id: "initialCheck",
-    idLabel: "Pemeriksaan awal",
-    enLabel: "Initial inspection",
-  },
-  {
-    id: "goodsReceiving",
-    idLabel: "Penerimaan barang",
-    enLabel: "Goods receiving",
-  },
-  {
-    id: "storage",
-    idLabel: "Penataan dan penyimpanan",
-    enLabel: "Arrangement and storage",
-  },
-  {
-    id: "inventory",
-    idLabel: "Pencatatan persediaan",
-    enLabel: "Inventory recording",
-  },
-  {
-    id: "safety",
-    idLabel: "Keselamatan kerja",
-    enLabel: "Workplace safety",
-  },
-  {
-    id: "accuracy",
-    idLabel: "Ketepatan pelaksanaan",
-    enLabel: "Execution accuracy",
-  },
-];
+interface RubricRow {
+  id: string;
+  code?: string;
+  title?: string;
+  title_id?: string;
+  title_en?: string;
+  criteria_definitions?: RubricCriterion[] | string | null;
+}
 
-const memberNames: Record<string, string> = {
-  "budi-santoso": "Budi Santoso",
-  "siti-rahmah": "Siti Rahmah",
-  "andi-wijaya": "Andi Wijaya",
-};
+function parseCriteria(raw: RubricRow["criteria_definitions"]): RubricCriterion[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 const translations = {
   id: {
     pageTitle: "Evaluasi Praktik",
-    back: "Kembali ke Tim Saya",
-    jobTitle: "Staf Gudang",
-    criterion: "Kriteria",
-    note: "Catatan",
-    optionalNote: "Catatan (opsional)",
-    evidenceHeading: "Bukti dan catatan",
-    attachEvidence: "Lampirkan bukti",
-    evidenceHint: "Bukti terpilih belum diunggah.",
-    saveDraft: "Simpan draf",
-    submit: "Kirim evaluasi",
-    incomplete: "Pilih nilai untuk semua kriteria sebelum mengirim evaluasi.",
-    draftUnavailable:
-      "Draf belum tersimpan karena layanan evaluasi belum terhubung.",
-    submitUnavailable:
-      "Evaluasi belum terkirim karena layanan evaluasi belum terhubung.",
-    closeNotice: "Tutup pemberitahuan",
-    close: "Tutup",
-    scoreLabel: (score: number) => `Nilai ${score}`,
+    subtitle: "Catat hasil observasi dan rekomendasi evaluasi praktik anggota tim.",
+    rubric: "Rubrik Evaluasi",
+    criteriaHeading: "Penilaian per Kriteria",
+    scoreLabel: "Skor",
+    observationLabel: "Catatan Observasi",
+    notes: "Catatan Evaluator",
+    recommendation: "Rekomendasi Perbaikan",
+    evidence: "Referensi / Kunci Lampiran Bukti",
+    reEvalDate: "Jadwal Evaluasi Ulang",
+    scheduleReEval: "Jadwalkan Evaluasi Ulang",
+    createCorrection: "Buat Koreksi Evaluasi",
+    saveDraft: "Simpan Draf",
+    submit: "Kirim Evaluasi",
+    saved: "Evaluasi berhasil disimpan sebagai draf.",
+    submitted: "Evaluasi berhasil dikirim.",
+    reEvalScheduled: "Evaluasi ulang berhasil dijadwalkan.",
+    correctionCreated: "Record koreksi evaluasi berhasil dibuat.",
+    failed: "Gagal memproses evaluasi praktik.",
+    loading: "Memuat data evaluasi...",
+    noRubrics: "Belum ada rubrik evaluasi yang tersedia di server.",
   },
   en: {
     pageTitle: "Practical Evaluation",
-    back: "Back to My Team",
-    jobTitle: "Warehouse Staff",
-    criterion: "Criteria",
-    note: "Notes",
-    optionalNote: "Notes (optional)",
-    evidenceHeading: "Evidence and notes",
-    attachEvidence: "Attach evidence",
-    evidenceHint: "Selected evidence has not been uploaded.",
-    saveDraft: "Save draft",
-    submit: "Submit evaluation",
-    incomplete: "Select a score for every criterion before submitting.",
-    draftUnavailable:
-      "The draft was not saved because the evaluation service is not connected yet.",
-    submitUnavailable:
-      "The evaluation was not submitted because the evaluation service is not connected yet.",
-    closeNotice: "Close notification",
-    close: "Close",
-    scoreLabel: (score: number) => `Score ${score}`,
+    subtitle: "Record observation notes and recommendations for team member evaluation.",
+    rubric: "Evaluation Rubric",
+    criteriaHeading: "Per-Criterion Scoring",
+    scoreLabel: "Score",
+    observationLabel: "Observation Notes",
+    notes: "Evaluator Notes",
+    recommendation: "Improvement Recommendations",
+    evidence: "Evidence Attachment Key / URL",
+    reEvalDate: "Re-evaluation Schedule",
+    scheduleReEval: "Schedule Re-evaluation",
+    createCorrection: "Create Correction Record",
+    saveDraft: "Save Draft",
+    submit: "Submit Evaluation",
+    saved: "Evaluation draft saved successfully.",
+    submitted: "Evaluation submitted successfully.",
+    reEvalScheduled: "Re-evaluation scheduled successfully.",
+    correctionCreated: "Correction record created successfully.",
+    failed: "Failed to process practical evaluation.",
+    loading: "Loading evaluation data...",
+    noRubrics: "No evaluation rubrics available on the server yet.",
   },
 } as const;
 
-type PracticalEvaluationPageProps = {
-  memberId: string;
-};
-
-export default function PracticalEvaluationPage({
-  memberId,
-}: PracticalEvaluationPageProps) {
+export default function PracticalEvaluationPage({ memberId }: { memberId: string }) {
   const { locale, setLocale } = useEmployeeLocale();
-  const [scores, setScores] = useState<Record<string, number>>(() => {
-    const initialScores: Record<string, number> = {};
-
-    if (memberId === "budi-santoso") {
-      initialScores.initialCheck = 3;
-    }
-
-    return initialScores;
-  });
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const [evidenceName, setEvidenceName] = useState("");
-  const [notice, setNotice] = useState("");
   const copy = translations[locale];
-  const memberName = memberNames[memberId];
+  const [rubrics, setRubrics] = useState<RubricRow[]>([]);
+  const [rubricId, setRubricId] = useState("");
+  const [criteriaScores, setCriteriaScores] = useState<Record<string, { score: string; observation_notes: string }>>({});
+  const [notes, setNotes] = useState("");
+  const [recommendation, setRecommendation] = useState("");
+  const [evidenceKey, setEvidenceKey] = useState("");
+  const [reEvalDate, setReEvalDate] = useState("");
+  const [evaluatorId, setEvaluatorId] = useState("");
+  const [existingId, setExistingId] = useState<string | null>(null);
+  const [existingStatus, setExistingStatus] = useState<string>("draft");
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
 
-  function handleEvidenceChange(event: ChangeEvent<HTMLInputElement>) {
-    setEvidenceName(event.target.files?.[0]?.name ?? "");
-  }
+  useEffect(() => {
+    setLoading(true);
+    Promise.all([
+      evaluationService.getRubrics().catch(() => ({ data: [] })),
+      authService.getCurrentUser().catch(() => null),
+      evaluationService.getPracticalEvaluations({ employee_id: memberId, per_page: 1 }).catch(() => ({ data: [] })),
+    ])
+      .then(([rubRes, me, evalRes]) => {
+        const list = rubRes?.data ?? [];
+        setRubrics(list);
+        if (list[0]) setRubricId(list[0].id);
+        if (me?.employee?.id) setEvaluatorId(me.employee.id);
+        const existing = evalRes?.data?.[0];
+        if (existing?.id) {
+          setExistingId(existing.id);
+          setExistingStatus(existing.overall_result || "draft");
+          setRubricId(existing.rubric_id || list[0]?.id || "");
+          setNotes(existing.evaluator_notes || "");
+          setRecommendation(existing.improvement_recommendations || "");
+          setEvidenceKey(existing.evidence_storage_key || "");
+          setReEvalDate(existing.re_evaluation_scheduled_at ? existing.re_evaluation_scheduled_at.slice(0, 10) : "");
+        }
+      })
+      .finally(() => setLoading(false));
+  }, [memberId]);
 
-  function handleSubmit() {
-    if (criteria.some((criterion) => scores[criterion.id] === undefined)) {
-      setNotice(copy.incomplete);
-      return;
+  const selectedRubric = rubrics.find((r) => r.id === rubricId) ?? null;
+  const activeCriteria = parseCriteria(selectedRubric?.criteria_definitions);
+
+  const handleSave = async (submitNow: boolean) => {
+    try {
+      const itemsPayload = activeCriteria.map((c, idx) => {
+        const code = c.key || c.code || `CRIT_${idx + 1}`;
+        const label =
+          locale === "en"
+            ? c.label_en || c.label_id || c.label || code
+            : c.label_id || c.label_en || c.label || code;
+        const entry = criteriaScores[code];
+        return {
+          criterion_code: code,
+          criterion_label: label,
+          score: Number(entry?.score ?? 0),
+          observation_notes: entry?.observation_notes || null,
+        };
+      });
+
+      let id = existingId;
+      if (id && existingStatus === "draft") {
+        await evaluationService.updatePracticalEvaluation(id, {
+          evaluator_notes: notes,
+          improvement_recommendations: recommendation,
+          evidence_storage_key: evidenceKey || null,
+          overall_result: submitNow ? "submitted" : "draft",
+          ...(itemsPayload.length > 0 ? { items: itemsPayload } : {}),
+        });
+      } else {
+        const res = await evaluationService.createPracticalEvaluation({
+          employee_id: memberId,
+          evaluator_employee_id: evaluatorId || memberId,
+          rubric_id: rubricId,
+          overall_result: submitNow ? "submitted" : "draft",
+          evaluator_notes: notes,
+          improvement_recommendations: recommendation,
+          evidence_storage_key: evidenceKey || null,
+          correction_of_id: id && existingStatus !== "draft" ? id : null,
+          ...(itemsPayload.length > 0 ? { items: itemsPayload } : {}),
+        });
+        const newId = res?.data?.id ?? null;
+        if (newId) {
+          setExistingId(newId);
+          setExistingStatus(submitNow ? "submitted" : "draft");
+          id = newId;
+        }
+      }
+      if (submitNow && id) {
+        await evaluationService.submitPracticalEvaluation(id).catch(() => {});
+        setExistingStatus("submitted");
+      }
+      setNoticeType("success");
+      setNotice(submitNow ? copy.submitted : copy.saved);
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.failed));
     }
+  };
 
-    setNotice(copy.submitUnavailable);
-  }
+  const handleScheduleReEval = async () => {
+    if (!existingId || !reEvalDate) return;
+    try {
+      await evaluationService.scheduleReEvaluation(existingId, {
+        re_evaluation_scheduled_at: reEvalDate,
+      });
+      setExistingStatus("re_evaluation_scheduled");
+      setNoticeType("success");
+      setNotice(copy.reEvalScheduled);
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.failed));
+    }
+  };
 
   return (
-    <ManagerShell
-      activePage="evaluations"
-      compactMobile
-      locale={locale}
-      onLocaleChange={(nextLocale) => {
-        setLocale(nextLocale);
-        setNotice("");
-      }}
-      pageTitle={copy.pageTitle}
-    >
-      <div className="mb-5 flex items-center gap-3 lg:hidden">
-        <Link
-          aria-label={copy.back}
-          className="text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
-          href="/manager/team"
-        >
-          <ArrowLeft aria-hidden="true" className="size-5" />
-        </Link>
-        <h2 className="text-base font-semibold leading-6 text-text-primary">
-          {copy.pageTitle}
-        </h2>
-      </div>
-
-      <Link
-        className="hidden text-sm text-action-link hover:underline lg:inline-flex"
-        href="/manager/team"
-      >
-        {copy.back}
-      </Link>
-
-      <div className="mb-5 lg:mt-8">
-        <h2 className="text-base font-semibold leading-6 text-text-primary">
-          {memberName}
-        </h2>
-        <p className="mt-1 text-sm leading-5 text-text-secondary">
-          {copy.jobTitle}
-        </p>
-      </div>
-
-      <div className="grid gap-8 pb-28 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
-        <section aria-label={copy.criterion} className="min-w-0">
-          <div className="hidden grid-cols-[minmax(150px,1fr)_repeat(4,40px)_minmax(170px,240px)] items-center gap-3 border-b border-border-default pb-3 text-sm font-medium text-text-primary lg:grid">
-            <span>{copy.criterion}</span>
-            {[1, 2, 3, 4].map((score) => (
-              <span className="text-center" key={score}>
-                {score}
-              </span>
-            ))}
-            <span>{copy.note}</span>
-          </div>
-
-          <div>
-            {criteria.map((criterion) => (
-              <div
-                className="border-b border-border-default py-3 lg:grid lg:grid-cols-[minmax(150px,1fr)_repeat(4,40px)_minmax(170px,240px)] lg:items-center lg:gap-3"
-                key={criterion.id}
+    <ManagerShell activePage="evaluations" locale={locale} onLocaleChange={setLocale} pageTitle={copy.pageTitle}>
+      <div className="max-w-2xl space-y-6">
+        <p className="text-sm text-text-secondary">{copy.subtitle}</p>
+        {loading ? (
+          <p className="text-sm text-text-secondary">{copy.loading}</p>
+        ) : rubrics.length === 0 ? (
+          <EmptyState message={copy.noRubrics} />
+        ) : (
+          <div className="space-y-4 rounded-sm border border-border-default p-6">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.rubric}</label>
+              <select
+                value={rubricId}
+                onChange={(e) => {
+                  setRubricId(e.target.value);
+                  setCriteriaScores({});
+                }}
+                className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm"
               >
-                <h3 className="mb-2 text-sm text-text-primary lg:mb-0">
-                  {locale === "id" ? criterion.idLabel : criterion.enLabel}
-                </h3>
-
-                <div
-                  aria-label={
-                    locale === "id" ? criterion.idLabel : criterion.enLabel
-                  }
-                  className="mb-2 grid grid-cols-4 overflow-hidden rounded-sm border border-border-default lg:contents"
-                  role="group"
-                >
-                  {[1, 2, 3, 4].map((score) => (
-                    <button
-                      aria-label={copy.scoreLabel(score)}
-                      aria-pressed={scores[criterion.id] === score}
-                      className={`h-9 border-r border-border-default text-sm last:border-r-0 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-action-link lg:h-10 lg:rounded-sm lg:border ${
-                        scores[criterion.id] === score
-                          ? "bg-brand-navy text-white"
-                          : "bg-white text-text-primary hover:bg-[#F9FAFB]"
-                      }`}
-                      key={score}
-                      onClick={() =>
-                        setScores((currentScores) => ({
-                          ...currentScores,
-                          [criterion.id]: score,
-                        }))
-                      }
-                      type="button"
-                    >
-                      {score}
-                    </button>
-                  ))}
-                </div>
-
-                <input
-                  aria-label={`${locale === "id" ? criterion.idLabel : criterion.enLabel} — ${copy.optionalNote}`}
-                  className="h-10 w-full rounded-sm border border-border-default px-3 text-sm text-text-primary placeholder:text-text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
-                  onChange={(event) =>
-                    setNotes((currentNotes) => ({
-                      ...currentNotes,
-                      [criterion.id]: event.target.value,
-                    }))
-                  }
-                  placeholder={copy.optionalNote}
-                  type="text"
-                  value={notes[criterion.id] ?? ""}
-                />
+                {rubrics.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {locale === "en"
+                      ? r.title_en || r.title_id || r.title || r.code || r.id
+                      : r.title_id || r.title_en || r.title || r.code || r.id}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {activeCriteria.length > 0 && (
+              <div className="space-y-3 rounded-sm border border-border-default bg-[#F9FAFB] p-4">
+                <h2 className="text-xs font-semibold text-text-secondary">{copy.criteriaHeading}</h2>
+                {activeCriteria.map((c, idx) => {
+                  const code = c.key || c.code || `CRIT_${idx + 1}`;
+                  const label =
+                    locale === "en"
+                      ? c.label_en || c.label_id || c.label || code
+                      : c.label_id || c.label_en || c.label || code;
+                  const maxScore = c.max_score ?? 100;
+                  const entry = criteriaScores[code] ?? { score: "", observation_notes: "" };
+                  return (
+                    <div key={code} className="grid gap-2 border-t border-border-default pt-3 first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,1fr)_110px]">
+                      <div>
+                        <p className="text-sm font-medium text-text-primary">{label}</p>
+                        <input
+                          type="text"
+                          value={entry.observation_notes}
+                          onChange={(e) =>
+                            setCriteriaScores((prev) => ({
+                              ...prev,
+                              [code]: { ...entry, observation_notes: e.target.value },
+                            }))
+                          }
+                          placeholder={copy.observationLabel}
+                          className="mt-1 h-9 w-full rounded-sm border border-border-default bg-white px-2.5 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-text-secondary">
+                          {copy.scoreLabel} (0–{maxScore})
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={maxScore}
+                          value={entry.score}
+                          onChange={(e) =>
+                            setCriteriaScores((prev) => ({
+                              ...prev,
+                              [code]: { ...entry, score: e.target.value },
+                            }))
+                          }
+                          className="h-9 w-full rounded-sm border border-border-default bg-white px-2.5 text-sm"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            ))}
+            )}
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.notes}</label>
+              <textarea
+                rows={4}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full rounded-sm border border-border-default p-3 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.recommendation}</label>
+              <textarea
+                rows={3}
+                value={recommendation}
+                onChange={(e) => setRecommendation(e.target.value)}
+                className="w-full rounded-sm border border-border-default p-3 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.evidence}</label>
+              <input
+                type="text"
+                value={evidenceKey}
+                onChange={(e) => setEvidenceKey(e.target.value)}
+                placeholder="evaluations/evidence-001.pdf"
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm"
+              />
+            </div>
+            {existingId && (
+              <div className="flex flex-wrap items-end gap-3 border-t border-border-default pt-4">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.reEvalDate}</label>
+                  <input
+                    type="date"
+                    value={reEvalDate}
+                    onChange={(e) => setReEvalDate(e.target.value)}
+                    className="h-10 rounded-sm border border-border-default px-3 text-sm"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleScheduleReEval}
+                  disabled={!reEvalDate}
+                  className="h-10 rounded-sm border border-border-default bg-white px-4 text-sm font-medium hover:bg-surface-selected disabled:opacity-50"
+                >
+                  {copy.scheduleReEval}
+                </button>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => handleSave(false)}
+                className="rounded-sm border border-border-default bg-white px-4 py-2 text-sm font-medium hover:bg-surface-selected"
+              >
+                {existingId && existingStatus !== "draft" ? copy.createCorrection : copy.saveDraft}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSave(true)}
+                className="rounded-sm bg-brand-navy px-4 py-2 text-sm font-medium text-white hover:bg-brand-sidebar"
+              >
+                {copy.submit}
+              </button>
+            </div>
           </div>
-        </section>
-
-        <section aria-labelledby="evidence-heading" className="lg:border-l lg:pl-6">
-          <h2
-            className="mb-4 text-base font-semibold leading-6 text-text-primary"
-            id="evidence-heading"
-          >
-            {copy.evidenceHeading}
-          </h2>
-          <label className="flex min-h-10 cursor-pointer items-center justify-center rounded-sm border border-border-default px-3 text-sm text-text-primary hover:bg-[#F9FAFB] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-action-link">
-            <span>{copy.attachEvidence}</span>
-            <input
-              accept=".pdf,.png,.jpg,.jpeg"
-              className="sr-only"
-              onChange={handleEvidenceChange}
-              type="file"
-            />
-          </label>
-          <p className="mt-2 text-xs leading-[18px] text-text-secondary">
-            {evidenceName || copy.evidenceHint}
-          </p>
-        </section>
+        )}
+        {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
       </div>
-
-      {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
-
-      <footer className="fixed bottom-0 left-0 right-0 z-20 flex items-center justify-end gap-2 border-t border-border-default bg-white px-4 py-4 lg:left-[232px] lg:gap-3 lg:px-8">
-        <button
-          className="h-12 flex-1 rounded-sm border border-border-default px-4 text-sm text-text-primary hover:bg-[#F9FAFB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link lg:flex-none"
-          onClick={() => setNotice(copy.draftUnavailable)}
-          type="button"
-        >
-          {copy.saveDraft}
-        </button>
-        <button
-          className="h-12 flex-1 rounded-sm bg-brand-navy px-4 text-sm text-white hover:bg-[#1E3A5F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link lg:flex-none lg:min-w-[156px]"
-          onClick={handleSubmit}
-          type="button"
-        >
-          {copy.submit}
-        </button>
-      </footer>
     </ManagerShell>
   );
 }

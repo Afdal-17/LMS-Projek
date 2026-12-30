@@ -4,9 +4,11 @@ import {
   ArrowUpRight,
   ShieldCheck,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import type { EmployeeLocale } from "@/lib/employee-locale";
+import { authService, resolveHomeRoute } from "@/lib/authService";
 import { LearningMascot } from "./learning-mascot";
 import { LoginForm } from "./login-form";
 
@@ -31,11 +33,31 @@ const translations = {
     submit: "Masuk",
     separator: "atau",
     sso: "Masuk dengan SSO perusahaan",
+    ssoWithProvider: (name: string) => `Masuk dengan ${name}`,
     authUnavailable:
       "Login belum terhubung ke layanan autentikasi perusahaan.",
-    ssoUnavailable: "SSO perusahaan belum dikonfigurasi.",
+    ssoUnavailable: "SSO perusahaan belum dikonfigurasi oleh Superadmin (Sistem → SSO Perusahaan).",
+    ssoErrors: {
+      not_configured: "SSO perusahaan belum dikonfigurasi atau belum diaktifkan.",
+      idp_denied: "Autentikasi SSO dibatalkan oleh penyedia identitas.",
+      invalid_state: "Sesi SSO tidak valid atau kedaluwarsa. Silakan coba lagi.",
+      token_exchange_failed: "Gagal menukar kode otorisasi SSO dengan token.",
+      userinfo_failed: "Gagal mengambil profil pengguna dari penyedia SSO.",
+      email_missing: "Penyedia SSO tidak mengembalikan alamat email pengguna.",
+      user_not_found: "Akun LMS dengan email SSO tersebut tidak ditemukan.",
+      account_inactive: "Akun Anda tidak aktif. Hubungi admin perusahaan.",
+    } as Record<string, string>,
+    ssoCompleting: "Menyelesaikan proses masuk SSO...",
     resetInstructions:
       "Hubungi tim IT perusahaan untuk bantuan mengatur ulang kata sandi.",
+    resetTokenLabel: "Token Reset",
+    resetTokenPlaceholder: "Masukkan token reset",
+    resetConfirmPasswordLabel: "Konfirmasi Kata Sandi",
+    resetBackToLogin: "Kembali ke masuk",
+    resetHaveToken: "Sudah punya token?",
+    resetSendRequest: "Kirim Permintaan Reset",
+    resetSavePassword: "Simpan Password Baru",
+    resetSuccess: "Password berhasil diperbarui. Silakan masuk dengan password baru.",
     language: "Bahasa",
   },
   en: {
@@ -57,18 +79,87 @@ const translations = {
     submit: "Sign in",
     separator: "or",
     sso: "Sign in with company SSO",
+    ssoWithProvider: (name: string) => `Sign in with ${name}`,
     authUnavailable: "Sign-in is not connected to company authentication yet.",
-    ssoUnavailable: "Company SSO has not been configured.",
+    ssoUnavailable: "Company SSO has not been configured by Superadmin (System → Company SSO).",
+    ssoErrors: {
+      not_configured: "Company SSO is not configured or enabled yet.",
+      idp_denied: "SSO authentication was cancelled by the identity provider.",
+      invalid_state: "Invalid or expired SSO state. Please try again.",
+      token_exchange_failed: "Failed to exchange SSO authorization code for a token.",
+      userinfo_failed: "Failed to fetch user profile from the SSO provider.",
+      email_missing: "The SSO provider did not return an email address.",
+      user_not_found: "No LMS account matched that SSO email address.",
+      account_inactive: "Your account is inactive. Contact your administrator.",
+    } as Record<string, string>,
+    ssoCompleting: "Completing SSO sign-in...",
     resetInstructions:
       "Contact your company IT team for help resetting your password.",
+    resetTokenLabel: "Reset Token",
+    resetTokenPlaceholder: "Enter reset token",
+    resetConfirmPasswordLabel: "Confirm Password",
+    resetBackToLogin: "Back to sign in",
+    resetHaveToken: "Already have a token?",
+    resetSendRequest: "Send Reset Request",
+    resetSavePassword: "Save New Password",
+    resetSuccess: "Password updated successfully. Please sign in with your new password.",
     language: "Language",
   },
 } as const;
 
 export default function LoginPage() {
+  const router = useRouter();
   const [locale, setLocale] = useState<EmployeeLocale>("id");
   const copy = translations[locale];
   const [ssoNotice, setSsoNotice] = useState("");
+  const [ssoStatus, setSsoStatus] = useState<{
+    enabled: boolean;
+    configured: boolean;
+    provider_name: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    authService
+      .getSsoStatus()
+      .then((status) => {
+        if (active) setSsoStatus(status);
+      })
+      .catch(() => {
+        // Biarkan tombol SSO fallback ke pesan belum dikonfigurasi
+      });
+
+    const params = new URLSearchParams(window.location.search);
+    const ssoOutcome = params.get("sso");
+    const ssoError = params.get("sso_error");
+
+    if (ssoOutcome === "success") {
+      setSsoNotice(copy.ssoCompleting);
+      authService
+        .getCurrentUser()
+        .then((user) => {
+          router.push(resolveHomeRoute(user.roles || []));
+        })
+        .catch(() => {
+          setSsoNotice(copy.authUnavailable);
+        });
+    } else if (ssoError) {
+      setSsoNotice(copy.ssoErrors[ssoError] ?? copy.ssoUnavailable);
+    }
+
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSsoClick = () => {
+    if (ssoStatus?.enabled && ssoStatus?.configured) {
+      window.location.href = authService.getSsoRedirectUrl();
+      return;
+    }
+    setSsoNotice(copy.ssoUnavailable);
+  };
 
   return (
     <main
@@ -162,6 +253,14 @@ export default function LoginPage() {
                 submit: copy.submit,
                 authUnavailable: copy.authUnavailable,
                 resetInstructions: copy.resetInstructions,
+                resetTokenLabel: copy.resetTokenLabel,
+                resetTokenPlaceholder: copy.resetTokenPlaceholder,
+                resetConfirmPasswordLabel: copy.resetConfirmPasswordLabel,
+                resetBackToLogin: copy.resetBackToLogin,
+                resetHaveToken: copy.resetHaveToken,
+                resetSendRequest: copy.resetSendRequest,
+                resetSavePassword: copy.resetSavePassword,
+                resetSuccess: copy.resetSuccess,
               }}
             />
 
@@ -173,10 +272,12 @@ export default function LoginPage() {
 
             <button
               className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-brand-navy px-4 text-sm font-medium text-white transition-colors hover:bg-brand-sidebar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
-              onClick={() => setSsoNotice(copy.ssoUnavailable)}
+              onClick={handleSsoClick}
               type="button"
             >
-              {copy.sso}
+              {ssoStatus?.enabled && ssoStatus?.configured && ssoStatus.provider_name
+                ? copy.ssoWithProvider(ssoStatus.provider_name)
+                : copy.sso}
               <ArrowUpRight aria-hidden="true" className="size-4" />
             </button>
 

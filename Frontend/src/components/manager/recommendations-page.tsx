@@ -1,191 +1,157 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ManagerShell } from "@/components/manager/manager-shell";
+import { useEffect, useState } from "react";
+import { ManagerShell } from "./manager-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
-import { FilterTrigger } from "@/components/ui/filter-trigger";
-import { Toast } from "@/components/ui/toast";
 import { EmptyState } from "@/components/ui/empty-error-state";
+import { Toast } from "@/components/ui/toast";
+import { competencyService } from "@/lib/competencyService";
+import { learningPathService } from "@/lib/learningPathService";
+import { courseService } from "@/lib/courseService";
+import { getApiErrorMessage } from "@/lib/api";
 
-type RecommendationArea = "storage" | "receiving" | "safety";
-type Recommendation = {
+interface GapEmp {
+  employee_id: string;
+  full_name: string;
+  gap: number;
+  readiness_percent: number;
+}
+
+interface CourseOpt {
   id: string;
-  member: string;
-  competency: RecommendationArea;
-  course: RecommendationArea;
-};
-
-const recommendations: Recommendation[] = [
-  {
-    id: "budi-storage",
-    member: "Budi Santoso",
-    competency: "storage",
-    course: "storage",
-  },
-  {
-    id: "siti-receiving",
-    member: "Siti Rahmah",
-    competency: "receiving",
-    course: "receiving",
-  },
-  {
-    id: "andi-safety",
-    member: "Andi Wijaya",
-    competency: "safety",
-    course: "safety",
-  },
-  {
-    id: "dewi-storage",
-    member: "Dewi Lestari",
-    competency: "storage",
-    course: "storage",
-  },
-];
+  title: string;
+}
 
 const translations = {
   id: {
-    pageTitle: "Rekomendasi",
-    subtitle: "Rekomendasi pengembangan dari hasil evaluasi tim.",
-    memberFilter: "Anggota",
-    allMembers: "Semua anggota",
-    gap: "Kesenjangan",
-    level: "2/3",
-    competencies: {
-      storage: "Penataan dan penyimpanan",
-      receiving: "Penerimaan barang",
-      safety: "Keselamatan kerja",
-    },
-    courses: {
-      storage: "Penataan dan Penyimpanan Barang",
-      receiving: "Prosedur Penerimaan Barang",
-      safety: "Keselamatan Kerja di Gudang",
-    },
-    assign: "Tugaskan",
-    unavailable:
-      "Rekomendasi belum ditugaskan karena layanan penugasan pembelajaran belum terhubung.",
-    closeNotice: "Tutup pemberitahuan",
-    close: "Tutup",
-    noResults: "Tidak ada rekomendasi untuk anggota ini.",
+    pageTitle: "Rekomendasi Pelatihan",
+    subtitle: "Tugaskan pelatihan untuk menutup kesenjangan kompetensi tim.",
+    emp: "Karyawan",
+    gap: "Jumlah Gap",
+    readiness: "Kesiapan",
+    course: "Kursus",
+    action: "Tugaskan",
+    empty: "Tidak ada rekomendasi gap kompetensi saat ini.",
+    loading: "Memuat rekomendasi...",
+    assigned: "Penugasan berhasil dibuat.",
+    failed: "Gagal membuat penugasan.",
   },
   en: {
     pageTitle: "Recommendations",
-    subtitle: "Development recommendations based on team evaluations.",
-    memberFilter: "Team member",
-    allMembers: "All team members",
-    gap: "Gap",
-    level: "2/3",
-    competencies: {
-      storage: "Arrangement and storage",
-      receiving: "Goods receiving",
-      safety: "Workplace safety",
-    },
-    courses: {
-      storage: "Goods Arrangement and Storage",
-      receiving: "Goods Receiving Procedures",
-      safety: "Warehouse Workplace Safety",
-    },
-    assign: "Assign",
-    unavailable:
-      "This recommendation was not assigned because the learning assignment service is not connected yet.",
-    closeNotice: "Close notification",
-    close: "Close",
-    noResults: "There are no recommendations for this team member.",
+    subtitle: "Assign training to close team competency gaps.",
+    emp: "Employee",
+    gap: "Gap Count",
+    readiness: "Readiness",
+    course: "Course",
+    action: "Assign",
+    empty: "No competency gap recommendations right now.",
+    loading: "Loading recommendations...",
+    assigned: "Assignment created successfully.",
+    failed: "Failed to create assignment.",
   },
 } as const;
 
-export default function RecommendationsPage() {
+export default function ManagerRecommendationsPage() {
   const { locale, setLocale } = useEmployeeLocale();
-  const [memberFilter, setMemberFilter] = useState("all");
-  const [notice, setNotice] = useState("");
   const copy = translations[locale];
+  const [gaps, setGaps] = useState<GapEmp[]>([]);
+  const [courses, setCourses] = useState<CourseOpt[]>([]);
+  const [selectedCourse, setSelectedCourse] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
 
-  const memberNames = useMemo(
-    () => [...new Set(recommendations.map((recommendation) => recommendation.member))],
-    [],
-  );
-  const filteredRecommendations = recommendations.filter(
-    (recommendation) =>
-      memberFilter === "all" || recommendation.member === memberFilter,
-  );
+  useEffect(() => {
+    setLoading(true);
+    Promise.all([
+      competencyService.getGapSummary().catch(() => ({ data: { employees: [] } })),
+      courseService.getCourses({ per_page: 50 }).catch(() => ({ data: [] })),
+    ])
+      .then(([gRes, cRes]) => {
+        setGaps((gRes?.data?.employees ?? []).filter((e: GapEmp) => e.gap > 0));
+        const list = cRes?.data ?? [];
+        setCourses(list);
+        if (list[0]) setSelectedCourse(list[0].id);
+      })
+      .finally(() => setLoading(false));
+  }, [locale]);
+
+  const handleAssign = async (empId: string) => {
+    try {
+      await learningPathService.createAssignment({
+        employee_id: empId,
+        assignment_source: "manual",
+        item_type: "course",
+        item_id: selectedCourse || null,
+        is_mandatory: true,
+      });
+      setNoticeType("success");
+      setNotice(copy.assigned);
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.failed));
+    }
+  };
 
   return (
-    <ManagerShell
-      activePage="recommendations"
-      locale={locale}
-      onLocaleChange={(nextLocale) => {
-        setLocale(nextLocale);
-        setNotice("");
-      }}
-      pageTitle={copy.pageTitle}
-    >
-      <p className="text-sm leading-5 text-text-secondary">{copy.subtitle}</p>
-
-      <label className="mt-6 flex h-10 w-full max-w-[208px] items-center border border-border-default px-3 text-sm text-text-primary">
-        <span className="sr-only">{copy.memberFilter}</span>
-        <select
-          className="w-full bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
-          onChange={(event) => setMemberFilter(event.target.value)}
-          value={memberFilter}
-        >
-          <option value="all">{copy.allMembers}</option>
-          {memberNames.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <FilterTrigger
-        fields={[
-          {
-            key: "member",
-            label: copy.memberFilter,
-            onChange: setMemberFilter,
-            options: [{ value: "all", label: copy.allMembers }, ...memberNames],
-            placeholder: copy.memberFilter,
-            value: memberFilter,
-          },
-        ]}
-        onReset={() => setMemberFilter("all")}
-      />
-
-      <section
-        aria-label={locale === "id" ? "Daftar rekomendasi" : "Recommendations"}
-        className="mt-6 space-y-6"
-      >
-        {filteredRecommendations.map((recommendation) => (
-          <article
-            className="flex flex-col justify-between gap-5 rounded-md border border-border-default px-6 py-5 sm:flex-row sm:items-center"
-            key={recommendation.id}
-          >
-            <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-text-primary">
-                {recommendation.member}
-              </h2>
-              <p className="mt-2 text-sm leading-5 text-text-secondary">
-                {copy.gap}: {copy.competencies[recommendation.competency]} ·{" "}
-                {copy.level}
-              </p>
-              <p className="mt-2 text-sm leading-5 text-text-secondary">
-                {locale === "id" ? "Kursus" : "Course"}:{" "}
-                {copy.courses[recommendation.course]}
-              </p>
-            </div>
-            <button
-              className="h-10 shrink-0 rounded-sm border border-border-default px-3 text-sm text-text-primary hover:bg-[#F9FAFB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-link"
-              onClick={() => setNotice(copy.unavailable)}
-              type="button"
+    <ManagerShell activePage="recommendations" locale={locale} onLocaleChange={setLocale} pageTitle={copy.pageTitle}>
+      <div className="space-y-6">
+        <p className="text-sm text-text-secondary">{copy.subtitle}</p>
+        {courses.length > 0 && (
+          <label className="block max-w-xs text-xs font-semibold text-text-secondary">
+            {copy.course}
+            <select
+              value={selectedCourse}
+              onChange={(e) => setSelectedCourse(e.target.value)}
+              className="mt-1 h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm font-normal text-text-primary"
             >
-              {copy.assign}
-            </button>
-          </article>
-        ))}
-        {filteredRecommendations.length === 0 && (
-          <EmptyState message={copy.noResults} />
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
-      </section>
 
-      {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
+        {loading ? (
+          <p className="text-sm text-text-secondary">{copy.loading}</p>
+        ) : gaps.length === 0 ? (
+          <EmptyState message={copy.empty} />
+        ) : (
+          <div className="overflow-x-auto border-y border-border-default">
+            <table className="w-full min-w-[650px] border-collapse text-left text-sm">
+              <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-secondary">
+                <tr>
+                  <th className="p-3">{copy.emp}</th>
+                  <th className="p-3">{copy.gap}</th>
+                  <th className="p-3">{copy.readiness}</th>
+                  <th className="p-3">{copy.action}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-default">
+                {gaps.map((g) => (
+                  <tr key={g.employee_id}>
+                    <td className="p-3 font-medium">{g.full_name}</td>
+                    <td className="p-3 text-red-600">{g.gap}</td>
+                    <td className="p-3">{g.readiness_percent}%</td>
+                    <td className="p-3">
+                      <button
+                        type="button"
+                        onClick={() => handleAssign(g.employee_id)}
+                        className="text-action-link hover:underline"
+                      >
+                        {copy.action}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
+      </div>
     </ManagerShell>
   );
 }

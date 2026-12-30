@@ -6,15 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Course;
 use App\Models\CourseTranslation;
 use App\Models\Lesson;
-use App\Models\LearningMaterial;
-use App\Models\CourseProgress;
-use App\Models\LessonProgress;
-use App\Models\Employee;
+use App\Services\Audit\AuditLogger;
 use App\Support\Localized;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class CourseController extends Controller
 {
@@ -30,10 +28,14 @@ class CourseController extends Controller
 
         $locale = $request->attributes->get('locale', 'id');
 
-        $query = Course::with(['creator:id,name', 'translations'])
+        $canManage = $this->canManageCourses($request);
+
+        $query = Course::with(['creator:id,email', 'creator.employee:id,user_id,full_name', 'translations'])
             ->orderBy('created_at', 'desc');
 
-        if (! empty($validated['status'])) {
+        if (! $canManage) {
+            $query->where('status', 'published');
+        } elseif (! empty($validated['status'])) {
             $query->where('status', $validated['status']);
         }
 
@@ -42,11 +44,10 @@ class CourseController extends Controller
         }
 
         if (! empty($validated['q'])) {
-            $term = '%' . $validated['q'] . '%';
+            $term = '%'.$validated['q'].'%';
             $query->where(fn ($q) => $q
                 ->where('code', 'like', $term)
-                ->orWhere('title_id', 'like', $term)
-                ->orWhere('title_en', 'like', $term));
+                ->orWhereHas('translations', fn ($t) => $t->where('title', 'like', $term)));
         }
 
         $courses = $query->paginate($validated['per_page'] ?? 15);
@@ -54,14 +55,18 @@ class CourseController extends Controller
         $courses->getCollection()->transform(fn (Course $course) => [
             'id' => $course->id,
             'code' => $course->code,
-            'title' => Localized::pick($course, 'title', $locale),
-            'title_id' => $course->title_id,
-            'title_en' => $course->title_en,
-            'description' => Localized::pick($course, 'description', $locale),
+            'title' => Localized::fromTranslations($course, 'title', $locale),
+            'title_id' => $course->translations->firstWhere('language_code', 'id')?->title,
+            'title_en' => $course->translations->firstWhere('language_code', 'en')?->title,
+            'description' => Localized::fromTranslations($course, 'description', $locale),
             'is_mandatory' => $course->is_mandatory,
             'status' => $course->status,
             'lessons_count' => $course->lessons()->count(),
-            'created_by' => $course->creator?->only(['id', 'name', 'work_email']),
+            'created_by' => $course->creator ? [
+                'id' => $course->creator->id,
+                'name' => $course->creator->employee?->full_name ?? $course->creator->email,
+                'work_email' => $course->creator->email,
+            ] : null,
             'created_at' => $course->created_at?->toISOString(),
         ]);
 
@@ -81,9 +86,9 @@ class CourseController extends Controller
     /** GET /api/v1/courses/{id} — detail course dengan daftar lesson. */
     public function show(Request $request, string $id)
     {
-        $course = Course::with(['creator:id,name', 'translations', 'lessons.translations'])->find($id);
+        $course = Course::with(['creator:id,email', 'creator.employee:id,user_id,full_name', 'translations', 'lessons.translations'])->find($id);
 
-        if (! $course) {
+        if (! $course || (! $this->canManageCourses($request) && $course->status !== 'published')) {
             return $this->error('COURSE_NOT_FOUND', __('api.course.not_found'), 404);
         }
 
@@ -93,13 +98,17 @@ class CourseController extends Controller
             'data' => [
                 'id' => $course->id,
                 'code' => $course->code,
-                'title' => Localized::pick($course, 'title', $locale),
-                'title_id' => $course->title_id,
-                'title_en' => $course->title_en,
-                'description' => Localized::pick($course, 'description', $locale),
+                'title' => Localized::fromTranslations($course, 'title', $locale),
+                'title_id' => $course->translations->firstWhere('language_code', 'id')?->title,
+                'title_en' => $course->translations->firstWhere('language_code', 'en')?->title,
+                'description' => Localized::fromTranslations($course, 'description', $locale),
                 'is_mandatory' => $course->is_mandatory,
                 'status' => $course->status,
-                'created_by' => $course->creator?->only(['id', 'name', 'work_email']),
+                'created_by' => $course->creator ? [
+                    'id' => $course->creator->id,
+                    'name' => $course->creator->employee?->full_name ?? $course->creator->email,
+                    'work_email' => $course->creator->email,
+                ] : null,
                 'lessons' => $course->lessons->map(fn (Lesson $lesson) => [
                     'id' => $lesson->id,
                     'sequence_order' => $lesson->sequence_order,
@@ -136,16 +145,12 @@ class CourseController extends Controller
             $course = Course::create([
                 'id' => $courseId,
                 'code' => $validated['code'],
-                'title_id' => $validated['title_id'],
-                'title_en' => $validated['title_en'] ?? null,
-                'description_id' => $validated['description_id'] ?? null,
-                'description_en' => $validated['description_en'] ?? null,
                 'is_mandatory' => $validated['is_mandatory'] ?? false,
                 'status' => $validated['status'],
                 'created_by' => $request->user()->id,
             ]);
 
-            // Simpan terjemahan
+            // Simpan terjemahan (sumber kebenaran judul/deskripsi ada di course_translations)
             CourseTranslation::create([
                 'id' => (string) Str::uuid(),
                 'course_id' => $courseId,
@@ -154,7 +159,7 @@ class CourseController extends Controller
                 'description' => $validated['description_id'] ?? null,
             ]);
 
-            if ($validated['title_en']) {
+            if (! empty($validated['title_en'])) {
                 CourseTranslation::create([
                     'id' => (string) Str::uuid(),
                     'course_id' => $courseId,
@@ -164,7 +169,7 @@ class CourseController extends Controller
                 ]);
             }
 
-            app(\App\Services\Audit\AuditLogger::class)->record(
+            app(AuditLogger::class)->record(
                 'course', 'course_created', 'course', $courseId, null, $validated
             );
 
@@ -184,38 +189,56 @@ class CourseController extends Controller
         }
 
         $validated = $request->validate([
+            'code' => ['sometimes', 'string', 'max:50', Rule::unique('courses', 'code')->ignore($course->id)],
             'title_id' => ['sometimes', 'string', 'max:255'],
             'title_en' => ['sometimes', 'string', 'max:255'],
-            'description_id' => ['sometimes', 'string'],
-            'description_en' => ['sometimes', 'string'],
+            'description_id' => ['sometimes', 'nullable', 'string'],
+            'description_en' => ['sometimes', 'nullable', 'string'],
             'is_mandatory' => ['sometimes', 'boolean'],
             'status' => ['sometimes', 'in:draft,published,archived'],
         ]);
 
-        $old = $course->only(array_keys($validated));
-        $course->update($validated);
+        $translationKeys = ['title_id', 'title_en', 'description_id', 'description_en'];
+        $courseFields = array_diff_key($validated, array_flip($translationKeys));
 
-        // Sync terjemahan jika ada perubahan judul/deskripsi
-        if (isset($validated['title_id']) || isset($validated['description_id'])) {
-            $trId = CourseTranslation::where('course_id', $id)->where('language_code', 'id')->first();
-            if ($trId) {
-                $trId->update([
-                    'title' => $validated['title_id'] ?? $trId->title,
-                    'description' => $validated['description_id'] ?? $trId->description,
-                ]);
-            }
-        }
-        if (isset($validated['title_en']) || isset($validated['description_en'])) {
-            $trEn = CourseTranslation::where('course_id', $id)->where('language_code', 'en')->first();
-            if ($trEn) {
-                $trEn->update([
-                    'title' => $validated['title_en'] ?? $trEn->title,
-                    'description' => $validated['description_en'] ?? $trEn->description,
-                ]);
-            }
+        $old = $course->only(array_keys($courseFields));
+
+        if ($courseFields !== []) {
+            $course->update($courseFields);
         }
 
-        app(\App\Services\Audit\AuditLogger::class)->record(
+        // Sinkronkan terjemahan (buat baris bila belum ada — unik per bahasa)
+        foreach ([
+            'id' => ['title' => 'title_id', 'description' => 'description_id'],
+            'en' => ['title' => 'title_en', 'description' => 'description_en'],
+        ] as $code => $fields) {
+            $attrs = [];
+
+            if (isset($validated[$fields['title']])) {
+                $attrs['title'] = $validated[$fields['title']];
+            }
+            if (isset($validated[$fields['description']])) {
+                $attrs['description'] = $validated[$fields['description']];
+            }
+
+            if ($attrs === []) {
+                continue;
+            }
+
+            $translation = CourseTranslation::where('course_id', $id)
+                ->where('language_code', $code)->first();
+
+            if ($translation) {
+                $translation->update($attrs);
+            } elseif (isset($attrs['title'])) {
+                CourseTranslation::create([
+                    'course_id' => $id,
+                    'language_code' => $code,
+                ] + $attrs);
+            }
+        }
+
+        app(AuditLogger::class)->record(
             'course', 'course_updated', 'course', $id, $old, $validated
         );
 
@@ -235,7 +258,7 @@ class CourseController extends Controller
 
         $course->update(['status' => 'published']);
 
-        app(\App\Services\Audit\AuditLogger::class)->record(
+        app(AuditLogger::class)->record(
             'course', 'course_published', 'course', $id, ['status' => $course->getOriginal('status')], ['status' => 'published']
         );
 
@@ -255,7 +278,7 @@ class CourseController extends Controller
 
         $course->update(['status' => 'archived']);
 
-        app(\App\Services\Audit\AuditLogger::class)->record(
+        app(AuditLogger::class)->record(
             'course', 'course_archived', 'course', $id, ['status' => $course->getOriginal('status')], ['status' => 'archived']
         );
 
@@ -263,6 +286,44 @@ class CourseController extends Controller
             'data' => ['id' => $course->id, 'status' => $course->status],
             'meta' => ['timestamp' => now()->toISOString(), 'locale' => $request->attributes->get('locale', 'id')],
         ]);
+    }
+
+    /** DELETE /api/v1/courses/{id} — hapus course (lesson & progress ikut cascade). */
+    public function destroy(Request $request, string $id)
+    {
+        $course = Course::find($id);
+        if (! $course) {
+            return $this->error('COURSE_NOT_FOUND', __('api.course.not_found'), 404);
+        }
+
+        $old = $course->only(['code', 'title_id', 'status']);
+
+        try {
+            $course->delete();
+        } catch (QueryException) {
+            return $this->error('COURSE_IN_USE', __('api.course.in_use'), 409);
+        }
+
+        app(AuditLogger::class)->record(
+            'course', 'course_deleted', 'course', $id, $old, null
+        );
+
+        return response()->json([
+            'data' => ['id' => $id, 'deleted' => true],
+            'meta' => ['timestamp' => now()->toISOString(), 'locale' => $request->attributes->get('locale', 'id')],
+        ]);
+    }
+
+    private function canManageCourses(Request $request): bool
+    {
+        $user = $request->user();
+        if (! $user) {
+            return false;
+        }
+
+        return $user->roles()
+            ->whereHas('permissions', fn ($q) => $q->where('code', 'course.manage'))
+            ->exists();
     }
 
     private function error(string $code, string $message, int $status)

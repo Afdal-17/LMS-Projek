@@ -1,485 +1,523 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SuperadminShell } from "./superadmin-shell";
 import { useEmployeeLocale } from "@/lib/employee-locale";
-import { FilterTrigger } from "@/components/ui/filter-trigger";
+import { ModalForm } from "@/components/ui/modal-form";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { EmptyState } from "@/components/ui/empty-error-state";
 import { Toast } from "@/components/ui/toast";
+import { certificateService } from "@/lib/certificateService";
+import { getApiErrorMessage } from "@/lib/api";
+
+interface CertRow {
+  id: string;
+  verification_id: string;
+  status: string;
+  issued_at?: string | null;
+  expires_at?: string | null;
+  employee?: { full_name?: string } | null;
+  template?: { name?: string } | null;
+}
+
+interface TemplateRow {
+  id: string;
+  code: string;
+  name: string;
+  template_storage_key: string;
+  validity_months?: number | null;
+  is_active: boolean;
+  has_file?: boolean;
+  preview_url?: string | null;
+}
 
 const translations = {
   id: {
     pageTitle: "Sertifikasi",
-    subtitle: "Kelola template sertifikat, sertifikat terbit, dan perpanjangan.",
-    renewalSubtitle: "Sertifikat yang perlu diperpanjang.",
-    tabs: {
-      template: "Template",
-      issued: "Sertifikat Terbit",
-      renewal: "Perpanjangan",
-    },
-    templateFilter: "Kategori / Tipe",
-    statusFilter: "Status",
-    allStatuses: "Semua status",
-    searchPlaceholder: "Cari nama template",
-    nameSearch: "Cari nama",
-    tableTemplate: {
-      templateName: "Nama Template",
-      category: "Kategori",
-      fields: "Jumlah Field",
-      lastUpdated: "Terakhir Diubah",
-      status: "Status",
-      action: "Aksi",
-    },
-    tableIssued: {
-      certificate: "Nama sertifikat",
-      employee: "Karyawan",
-      issuedDate: "Diterbitkan",
-      expiryDate: "Berakhir",
-      status: "Status",
-      action: "Aksi",
-    },
-    tableRenewal: {
-      certificate: "Nama sertifikat",
-      employee: "Karyawan",
-      expiryDate: "Berakhir",
-      submittedDate: "Diajukan",
-      status: "Status",
-      action: "Aksi",
-    },
-    statuses: {
-      active: "Aktif",
-      expiring: "Segera berakhir",
-      expired: "Kedaluwarsa",
-      published: "Terbit",
-      draft: "Draf",
-      pendingApproval: "Menunggu persetujuan",
-      submitted: "Diajukan",
-    },
+    subtitle: "Kelola sertifikat terbit dan template sertifikat perusahaan.",
+    tabs: { issued: "Sertifikat Terbit", templates: "Template", renewal: "Perpanjangan" },
+    addTpl: "Tambah Template",
     edit: "Ubah",
-    view: "Lihat",
-    renew: "Perpanjang",
-    approve: "Setujui",
-    reject: "Tolak",
-    close: "Tutup",
-    notice: (action: string) => `Aksi "${action}" belum terhubung ke backend.`,
+    del: "Hapus",
+    revoke: "Cabut",
+    download: "Unduh",
+    cols: { id: "ID Verifikasi", emp: "Karyawan", tpl: "Template", issued: "Terbit", expires: "Tanggal Kedaluwarsa", status: "Status", action: "Aksi" },
+    renFilter: "Status",
+    renAll: "Semua status",
+    renView: "Lihat",
+    renEmpty: "Belum ada sertifikat.",
+    renCols: { name: "Nama sertifikat", emp: "Karyawan", expires: "Tanggal Kedaluwarsa", status: "Status", action: "Aksi" },
+    renStatus: { active: "Aktif", expiring: "Mendekati kedaluwarsa", expired: "Kedaluwarsa", revoked: "Dicabut" },
+    tplCols: { code: "Kode", name: "Nama Template", key: "Desain / File", validity: "Masa Berlaku (bln)", status: "Status", action: "Aksi" },
+    uploadLabel: "Unggah Desain Sertifikat Perusahaan (PNG / JPG / WebP / PDF, maks. 5 MB)",
+    uploadHint: "Disarankan PNG/JPG landscape A4 (mis. 1754×1240 px). Desain gambar akan otomatis menjadi latar PDF sertifikat.",
+    preview: "Lihat Desain",
+    activeLabel: "Aktif",
+    revokeTitle: "Cabut Sertifikat",
+    revokeMsg: (id: string) => `Masukkan alasan pencabutan sertifikat ${id}.`,
+    emptyCerts: "Belum ada sertifikat yang diterbitkan.",
+    emptyTpls: "Belum ada template sertifikat.",
+    loading: "Memuat data...",
+    saved: "Berhasil disimpan.",
+    deleted: "Template berhasil dihapus.",
+    revoked: "Sertifikat berhasil dicabut.",
+    failed: "Gagal memproses permintaan.",
   },
   en: {
     pageTitle: "Certifications",
-    subtitle: "Manage certificate templates, issued certificates, and renewals.",
-    renewalSubtitle: "Certificates that need renewal.",
-    tabs: {
-      template: "Template",
-      issued: "Issued Certificates",
-      renewal: "Renewal",
-    },
-    templateFilter: "Category / Type",
-    statusFilter: "Status",
-    allStatuses: "All statuses",
-    searchPlaceholder: "Search template name",
-    nameSearch: "Search name",
-    tableTemplate: {
-      templateName: "Template Name",
-      category: "Category",
-      fields: "Field Count",
-      lastUpdated: "Last Updated",
-      status: "Status",
-      action: "Action",
-    },
-    tableIssued: {
-      certificate: "Certificate name",
-      employee: "Employee",
-      issuedDate: "Issued",
-      expiryDate: "Expires",
-      status: "Status",
-      action: "Action",
-    },
-    tableRenewal: {
-      certificate: "Certificate name",
-      employee: "Employee",
-      expiryDate: "Expires",
-      submittedDate: "Submitted",
-      status: "Status",
-      action: "Action",
-    },
-    statuses: {
-      active: "Active",
-      expiring: "Expiring soon",
-      expired: "Expired",
-      published: "Published",
-      draft: "Draft",
-      pendingApproval: "Pending approval",
-      submitted: "Submitted",
-    },
+    subtitle: "Manage issued certificates and certificate templates.",
+    tabs: { issued: "Issued Certificates", templates: "Templates", renewal: "Renewal" },
+    addTpl: "Add Template",
     edit: "Edit",
-    view: "View",
-    renew: "Renew",
-    approve: "Approve",
-    reject: "Reject",
-    close: "Close",
-    notice: (action: string) => `Action "${action}" is not connected to backend yet.`,
+    del: "Delete",
+    revoke: "Revoke",
+    download: "Download",
+    cols: { id: "Verification ID", emp: "Employee", tpl: "Template", issued: "Issued", expires: "Expiry Date", status: "Status", action: "Action" },
+    renFilter: "Status",
+    renAll: "All statuses",
+    renView: "View",
+    renEmpty: "No certificates yet.",
+    renCols: { name: "Certificate name", emp: "Employee", expires: "Expiry Date", status: "Status", action: "Action" },
+    renStatus: { active: "Active", expiring: "Expiring soon", expired: "Expired", revoked: "Revoked" },
+    tplCols: { code: "Code", name: "Template Name", key: "Design / File", validity: "Validity (mo)", status: "Status", action: "Action" },
+    uploadLabel: "Upload Company Certificate Design (PNG / JPG / WebP / PDF, max 5 MB)",
+    uploadHint: "Recommended A4 landscape PNG/JPG (e.g. 1754×1240 px). Image designs are embedded directly as the PDF certificate background.",
+    preview: "Preview Design",
+    activeLabel: "Active",
+    revokeTitle: "Revoke Certificate",
+    revokeMsg: (id: string) => `Provide a reason to revoke certificate ${id}.`,
+    emptyCerts: "No certificates issued yet.",
+    emptyTpls: "No certificate templates yet.",
+    loading: "Loading data...",
+    saved: "Saved successfully.",
+    deleted: "Template deleted successfully.",
+    revoked: "Certificate revoked successfully.",
+    failed: "Failed to process request.",
   },
 } as const;
-
-const certificateTemplatesData = [
-  { name: "Template Standar Keselamatan", category: "Keselamatan Kerja", fields: 6, updated: "10 Jan 2026", status: "Terbit" },
-  { name: "Template Pelatihan Operasional", category: "Operasional", fields: 5, updated: "05 Des 2025", status: "Terbit" },
-  { name: "Template Kepemimpinan Eksekutif", category: "Manajemen", fields: 7, updated: "20 Nov 2025", status: "Draf" },
-  { name: "Template Kepatuhan SOP Umum", category: "Kepatuhan", fields: 4, updated: "15 Okt 2025", status: "Terbit" },
-];
-
-const renewalCertificatesData = [
-  { certificate: "Sertifikat Keselamatan Kerja", employee: "Ayu Pratiwi", expiry: "31 Agustus 2026", submitted: "18 Agustus 2026", status: "Menunggu persetujuan" },
-  { certificate: "Sertifikat Layanan Pelanggan", employee: "Citra Maharani", expiry: "2 September 2026", submitted: "18 Agustus 2026", status: "Menunggu persetujuan" },
-  { certificate: "Sertifikat Perlindungan Data", employee: "Eka Ramadhani", expiry: "5 September 2026", submitted: "17 Agustus 2026", status: "Menunggu persetujuan" },
-  { certificate: "Sertifikat Kepemimpinan", employee: "Fajar Hidayat", expiry: "7 September 2026", submitted: "17 Agustus 2026", status: "Menunggu persetujuan" },
-  { certificate: "Sertifikat Keselamatan Kerja", employee: "Hana Lestari", expiry: "9 September 2026", submitted: "16 Agustus 2026", status: "Menunggu persetujuan" },
-];
-
-const issuedCertificatesData = [
-  { certificate: "Keselamatan Kerja Dasar", employee: "Andi Pratama", issued: "15 Jan 2026", expiry: "15 Jan 2027", status: "Aktif" },
-  { certificate: "Pelayanan Pelanggan", employee: "Siti Rahmawati", issued: "20 Des 2025", expiry: "20 Des 2026", status: "Segera berakhir" },
-  { certificate: "Kepemimpinan Tim", employee: "Budi Santoso", issued: "10 Nov 2025", expiry: "10 Nov 2026", status: "Kedaluwarsa" },
-  { certificate: "Kepatuhan SOP", employee: "Dewi Lestari", issued: "02 Agu 2026", expiry: "02 Agu 2027", status: "Aktif" },
-  { certificate: "Pengelolaan Risiko", employee: "Rina Wulandari", issued: "28 Des 2025", expiry: "28 Des 2026", status: "Segera berakhir" },
-];
-
-const statusBadgeClass: Record<string, string> = {
-  Aktif: "bg-emerald-50 text-emerald-700",
-  "Segera berakhir": "bg-amber-50 text-amber-700",
-  Kedaluwarsa: "bg-red-50 text-red-600",
-};
 
 export default function SuperadminCertificationsPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const copy = translations[locale];
-  const [activeTab, setActiveTab] = useState<"template" | "issued" | "renewal">("renewal");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [renewalStatusFilter, setRenewalStatusFilter] = useState("");
-  const [nameQuery, setNameQuery] = useState("");
-  const [templateFilter, setTemplateFilter] = useState("");
-  const [templateSearch, setTemplateSearch] = useState("");
+  const [activeTab, setActiveTab] = useState<"issued" | "templates" | "renewal">("issued");
+  const [certs, setCerts] = useState<CertRow[]>([]);
+  const [templates, setTemplates] = useState<TemplateRow[]>([]);
+  const [renewalFilter, setRenewalFilter] = useState<string>("all");
+  const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
+  const [revoking, setRevoking] = useState<CertRow | null>(null);
+  const [tplModal, setTplModal] = useState<{
+    id?: string;
+    code: string;
+    name: string;
+    template_storage_key: string;
+    validity_months: string;
+    is_active: boolean;
+    file?: File | null;
+  } | null>(null);
 
-  const filteredTemplates = certificateTemplatesData.filter(
-    (item) =>
-      (!templateFilter || item.category === templateFilter) &&
-      (!templateSearch ||
-        item.name.toLowerCase().includes(templateSearch.toLowerCase())),
-  );
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [cRes, tRes] = await Promise.all([
+        certificateService.getCertificates(),
+        certificateService.getTemplates(),
+      ]);
+      setCerts(cRes?.data ?? []);
+      setTemplates(tRes?.data ?? []);
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.failed));
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const filteredIssued = issuedCertificatesData.filter(
-    (item) =>
-      (!statusFilter || item.status === statusFilter) &&
-      (!nameQuery ||
-        item.certificate.toLowerCase().includes(nameQuery.toLowerCase()) ||
-        item.employee.toLowerCase().includes(nameQuery.toLowerCase())),
-  );
+  useEffect(() => {
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale]);
 
-  const filteredRenewals = renewalCertificatesData.filter(
-    (item) => !renewalStatusFilter || item.status === renewalStatusFilter,
-  );
+  const handleSaveTemplate = async () => {
+    if (!tplModal) return;
+    try {
+      if (tplModal.id) {
+        await certificateService.updateTemplate(tplModal.id, {
+          code: tplModal.code,
+          name: tplModal.name,
+          template_storage_key: tplModal.template_storage_key,
+          validity_months: tplModal.validity_months ? Number(tplModal.validity_months) : null,
+          is_active: tplModal.is_active,
+        });
+        if (tplModal.file) {
+          await certificateService.uploadTemplateDesign(tplModal.id, tplModal.file);
+        }
+      } else if (tplModal.file) {
+        const form = new FormData();
+        form.append("code", tplModal.code);
+        form.append("name", tplModal.name);
+        if (tplModal.template_storage_key) {
+          form.append("template_storage_key", tplModal.template_storage_key);
+        }
+        if (tplModal.validity_months) {
+          form.append("validity_months", tplModal.validity_months);
+        }
+        form.append("is_active", tplModal.is_active ? "1" : "0");
+        form.append("template_file", tplModal.file);
+        await certificateService.createTemplate(form);
+      } else {
+        await certificateService.createTemplate({
+          code: tplModal.code,
+          name: tplModal.name,
+          template_storage_key: tplModal.template_storage_key,
+          validity_months: tplModal.validity_months ? Number(tplModal.validity_months) : null,
+          is_active: tplModal.is_active,
+        });
+      }
+      setTplModal(null);
+      setNoticeType("success");
+      setNotice(copy.saved);
+      loadData();
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.failed));
+    }
+  };
+
+  const handleDeleteTemplate = async (id: string) => {
+    try {
+      await certificateService.deleteTemplate(id);
+      setNoticeType("success");
+      setNotice(copy.deleted);
+      loadData();
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.failed));
+    }
+  };
+
+  const handleDownload = async (id: string) => {
+    try {
+      const res = await certificateService.downloadCertificate(id);
+      if (res?.data?.url) window.open(res.data.url, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.failed));
+    }
+  };
+
+  // Status perpanjangan diturunkan dari tanggal kedaluwarsa (PRD 7.9 / 7.11).
+  const renewalStatus = (c: CertRow): "active" | "expiring" | "expired" | "revoked" => {
+    if (c.status === "revoked") return "revoked";
+    if (!c.expires_at) return "active";
+    const days = (new Date(c.expires_at).getTime() - Date.now()) / 86_400_000;
+    if (days < 0) return "expired";
+    if (days <= 30) return "expiring";
+    return "active";
+  };
+
+  const renewalRows = certs
+    .filter((c) => renewalFilter === "all" || renewalStatus(c) === renewalFilter)
+    .sort((a, b) => new Date(a.expires_at ?? 0).getTime() - new Date(b.expires_at ?? 0).getTime());
 
   return (
-    <SuperadminShell
-      activePage="certifications"
-      locale={locale}
-      onLocaleChange={setLocale}
-      pageTitle={copy.pageTitle}
-    >
+    <SuperadminShell activePage="certifications" locale={locale} onLocaleChange={setLocale} pageTitle={copy.pageTitle}>
       <div className="space-y-6">
-        <p className="text-sm leading-5 text-text-secondary">
-          {activeTab === "renewal" ? copy.renewalSubtitle : copy.subtitle}
-        </p>
-
-        {/* Tabs */}
+        <p className="text-sm text-text-secondary">{copy.subtitle}</p>
         <div className="border-b border-border-default">
-          <nav aria-label="Tabs" className="flex gap-8">
-            {(["template", "issued", "renewal"] as const).map((tab) => {
-              const isActive = activeTab === tab;
-              return (
-                <button
-                  key={tab}
-                  onClick={() => {
-                    setActiveTab(tab);
-                    setNotice("");
-                  }}
-                  className={`relative pb-3 text-sm font-medium transition-colors ${
-                    isActive ? "text-text-primary" : "text-text-secondary hover:text-text-primary"
-                  }`}
-                  type="button"
-                >
-                  {copy.tabs[tab]}
-                  {isActive && (
-                    <span aria-hidden="true" className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand-navy" />
-                  )}
-                </button>
-              );
-            })}
+          <nav className="flex gap-8">
+            {(["issued", "templates", "renewal"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setActiveTab(tab)}
+                className={`border-b-2 pb-3 text-sm font-medium ${
+                  activeTab === tab ? "border-brand-navy text-brand-navy" : "border-transparent text-text-secondary"
+                }`}
+              >
+                {copy.tabs[tab]}
+              </button>
+            ))}
           </nav>
         </div>
 
-        {/* Tab 1: Template */}
-        {activeTab === "template" && (
-          <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <select
-                aria-label={copy.templateFilter}
-                className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm text-text-secondary outline-none focus:border-brand-navy sm:w-56"
-                onChange={(e) => setTemplateFilter(e.target.value)}
-                value={templateFilter}
-              >
-                <option value="">{copy.templateFilter}</option>
-                <option value="Keselamatan Kerja">Keselamatan Kerja</option>
-                <option value="Operasional">Operasional</option>
-                <option value="Manajemen">Manajemen</option>
-                <option value="Kepatuhan">Kepatuhan</option>
-              </select>
-
-              <input
-                aria-label={copy.searchPlaceholder}
-                className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm text-text-secondary outline-none focus:border-brand-navy sm:w-72"
-                onChange={(e) => setTemplateSearch(e.target.value)}
-                placeholder={copy.searchPlaceholder}
-                type="search"
-                value={templateSearch}
-              />
-
-              <FilterTrigger
-                fields={[
-                  { key: "template", label: copy.templateFilter, onChange: setTemplateFilter, options: ["Keselamatan Kerja", "Operasional", "Manajemen", "Kepatuhan"], placeholder: copy.templateFilter, value: templateFilter },
-                ]}
-                onReset={() => setTemplateFilter("")}
-              />
-            </div>
-
+        {loading ? (
+          <p className="text-sm text-text-secondary">{copy.loading}</p>
+        ) : activeTab === "issued" ? (
+          certs.length === 0 ? (
+            <EmptyState message={copy.emptyCerts} />
+          ) : (
             <div className="overflow-x-auto border-y border-border-default">
-              <table className="w-full min-w-[950px] table-fixed border-collapse text-left text-sm">
-                <colgroup>
-                  <col className="w-[30%]" />
-                  <col className="w-[20%]" />
-                  <col className="w-[15%]" />
-                  <col className="w-[15%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[10%]" />
-                </colgroup>
-                <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
+              <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+                <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-secondary">
                   <tr>
-                    <th className="p-3.5">{copy.tableTemplate.templateName}</th>
-                    <th className="p-3.5">{copy.tableTemplate.category}</th>
-                    <th className="p-3.5">{copy.tableTemplate.fields}</th>
-                    <th className="p-3.5">{copy.tableTemplate.lastUpdated}</th>
-                    <th className="p-3.5">{copy.tableTemplate.status}</th>
-                    <th className="p-3.5">{copy.tableTemplate.action}</th>
+                    <th className="p-3">{copy.cols.id}</th>
+                    <th className="p-3">{copy.cols.emp}</th>
+                    <th className="p-3">{copy.cols.tpl}</th>
+                    <th className="p-3">{copy.cols.issued}</th>
+                    <th className="p-3">{copy.cols.expires}</th>
+                    <th className="p-3">{copy.cols.status}</th>
+                    <th className="p-3">{copy.cols.action}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-default">
-                  {filteredTemplates.map((item) => (
-                    <tr key={item.name} className="hover:bg-surface-selected/50">
-                      <td className="p-3.5 font-medium text-text-primary">{item.name}</td>
-                      <td className="p-3.5 text-text-secondary">{item.category}</td>
-                      <td className="p-3.5 text-text-secondary">{item.fields}</td>
-                      <td className="p-3.5 text-text-secondary">{item.updated}</td>
-                      <td className="p-3.5">
-                        <span
-                          className={`inline-flex rounded-sm px-2.5 py-0.5 text-xs font-medium ${
-                            item.status === "Terbit"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-amber-50 text-amber-700"
-                          }`}
-                        >
-                          {item.status === "Terbit" ? copy.statuses.published : copy.statuses.draft}
-                        </span>
-                      </td>
-                      <td className="p-3.5 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setNotice(copy.notice(copy.edit))}
-                          className="text-action-link hover:underline"
-                        >
-                          {copy.edit}
+                  {certs.map((c) => (
+                    <tr key={c.id}>
+                      <td className="p-3 font-mono text-xs">{c.verification_id}</td>
+                      <td className="p-3 font-medium">{c.employee?.full_name || "—"}</td>
+                      <td className="p-3">{c.template?.name || "—"}</td>
+                      <td className="p-3 text-text-secondary">{c.issued_at ? new Date(c.issued_at).toLocaleDateString() : "—"}</td>
+                      <td className="p-3 text-text-secondary">{c.expires_at ? new Date(c.expires_at).toLocaleDateString() : "—"}</td>
+                      <td className="p-3">{c.status}</td>
+                      <td className="p-3 space-x-3">
+                        <button type="button" onClick={() => handleDownload(c.id)} className="text-action-link hover:underline">
+                          {copy.download}
                         </button>
+                        {c.status === "active" && (
+                          <button type="button" onClick={() => setRevoking(c)} className="text-red-600 hover:underline">
+                            {copy.revoke}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          </div>
-        )}
-
-        {/* Tab 2: Sertifikat Terbit */}
-        {activeTab === "issued" && (
+          )
+        ) : activeTab === "renewal" ? (
           <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="w-56">
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.renFilter}</label>
               <select
-                aria-label={copy.statusFilter}
-                className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm text-text-secondary outline-none focus:border-brand-navy sm:w-56"
-                onChange={(e) => setStatusFilter(e.target.value)}
-                value={statusFilter}
+                value={renewalFilter}
+                onChange={(e) => setRenewalFilter(e.target.value)}
+                className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm"
               >
-                <option value="">{copy.statusFilter}</option>
-                <option value="Aktif">{copy.statuses.active}</option>
-                <option value="Segera berakhir">{copy.statuses.expiring}</option>
-                <option value="Kedaluwarsa">{copy.statuses.expired}</option>
+                <option value="all">{copy.renAll}</option>
+                <option value="active">{copy.renStatus.active}</option>
+                <option value="expiring">{copy.renStatus.expiring}</option>
+                <option value="expired">{copy.renStatus.expired}</option>
+                <option value="revoked">{copy.renStatus.revoked}</option>
               </select>
-
-              <input
-                aria-label={copy.nameSearch}
-                className="h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm text-text-secondary outline-none focus:border-brand-navy sm:w-72"
-                onChange={(e) => setNameQuery(e.target.value)}
-                placeholder={copy.nameSearch}
-                type="search"
-                value={nameQuery}
-              />
-
-              <FilterTrigger
-                fields={[
-                  { key: "status", label: copy.statusFilter, onChange: setStatusFilter, options: [{ value: "Aktif", label: copy.statuses.active }, { value: "Segera berakhir", label: copy.statuses.expiring }, { value: "Kedaluwarsa", label: copy.statuses.expired }], placeholder: copy.statusFilter, value: statusFilter },
-                ]}
-                onReset={() => setStatusFilter("")}
-              />
             </div>
-
-            <div className="overflow-x-auto border-y border-border-default">
-              <table className="w-full min-w-[950px] table-fixed border-collapse text-left text-sm">
-                <colgroup>
-                  <col className="w-[24%]" />
-                  <col className="w-[17%]" />
-                  <col className="w-[15%]" />
-                  <col className="w-[15%]" />
-                  <col className="w-[16%]" />
-                  <col className="w-[13%]" />
-                </colgroup>
-                <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
-                  <tr>
-                    <th className="p-3.5">{copy.tableIssued.certificate}</th>
-                    <th className="p-3.5">{copy.tableIssued.employee}</th>
-                    <th className="p-3.5">{copy.tableIssued.issuedDate}</th>
-                    <th className="p-3.5">{copy.tableIssued.expiryDate}</th>
-                    <th className="p-3.5">{copy.tableIssued.status}</th>
-                    <th className="p-3.5">{copy.tableIssued.action}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-default">
-                  {filteredIssued.map((item) => (
-                    <tr key={`${item.certificate}-${item.employee}`} className="hover:bg-surface-selected/50">
-                      <td className="p-3.5 font-medium text-text-primary">{item.certificate}</td>
-                      <td className="p-3.5 text-text-secondary">{item.employee}</td>
-                      <td className="p-3.5 text-text-secondary">{item.issued}</td>
-                      <td className="p-3.5 text-text-secondary">{item.expiry}</td>
-                      <td className="p-3.5">
-                        <span
-                          className={`inline-flex rounded-sm px-2.5 py-0.5 text-xs font-medium ${
-                            statusBadgeClass[item.status] ?? "bg-gray-100 text-gray-700"
-                          }`}
-                        >
-                          {item.status === "Aktif"
-                            ? copy.statuses.active
-                            : item.status === "Segera berakhir"
-                            ? copy.statuses.expiring
-                            : copy.statuses.expired}
-                        </span>
-                      </td>
-                      <td className="p-3.5 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setNotice(copy.notice(copy.view))}
-                          className="text-action-link hover:underline"
-                        >
-                          {copy.view}
-                        </button>
-                        <span className="mx-2 text-text-secondary">·</span>
-                        <button
-                          type="button"
-                          onClick={() => setNotice(copy.notice(copy.renew))}
-                          className="text-action-link hover:underline"
-                        >
-                          {copy.renew}
-                        </button>
-                      </td>
+            {renewalRows.length === 0 ? (
+              <EmptyState message={copy.renEmpty} />
+            ) : (
+              <div className="overflow-x-auto border-y border-border-default">
+                <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+                  <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-secondary">
+                    <tr>
+                      <th className="p-3">{copy.renCols.name}</th>
+                      <th className="p-3">{copy.renCols.emp}</th>
+                      <th className="p-3">{copy.renCols.expires}</th>
+                      <th className="p-3">{copy.renCols.status}</th>
+                      <th className="p-3">{copy.renCols.action}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-border-default">
+                    {renewalRows.map((c) => {
+                      const st = renewalStatus(c);
+                      return (
+                        <tr key={c.id}>
+                          <td className="p-3 font-medium">{c.template?.name || c.verification_id}</td>
+                          <td className="p-3">{c.employee?.full_name || "—"}</td>
+                          <td className="p-3 text-text-secondary">
+                            {c.expires_at ? new Date(c.expires_at).toLocaleDateString() : "—"}
+                          </td>
+                          <td className="p-3">
+                            <span
+                              className={`rounded-sm px-2 py-0.5 text-xs ${
+                                st === "active"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : st === "expiring"
+                                    ? "bg-amber-50 text-amber-700"
+                                    : st === "expired"
+                                      ? "bg-[#F3F4F6] text-text-secondary"
+                                      : "bg-red-50 text-red-600"
+                              }`}
+                            >
+                              {copy.renStatus[st]}
+                            </span>
+                          </td>
+                          <td className="p-3">
+                            <button
+                              type="button"
+                              onClick={() => handleDownload(c.id)}
+                              className="text-action-link hover:underline"
+                            >
+                              {copy.renView}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => setTplModal({ code: "", name: "", template_storage_key: "", validity_months: "12", is_active: true, file: null })}
+              className="rounded-sm bg-brand-navy px-4 py-2 text-sm font-medium text-white hover:bg-brand-sidebar"
+            >
+              {copy.addTpl}
+            </button>
+            {templates.length === 0 ? (
+              <EmptyState message={copy.emptyTpls} />
+            ) : (
+              <div className="overflow-x-auto border-y border-border-default">
+                <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+                  <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-secondary">
+                    <tr>
+                      <th className="p-3">{copy.tplCols.code}</th>
+                      <th className="p-3">{copy.tplCols.name}</th>
+                      <th className="p-3">{copy.tplCols.key}</th>
+                      <th className="p-3">{copy.tplCols.validity}</th>
+                      <th className="p-3">{copy.tplCols.status}</th>
+                      <th className="p-3">{copy.tplCols.action}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-default">
+                    {templates.map((t) => (
+                      <tr key={t.id}>
+                        <td className="p-3 text-text-secondary">{t.code}</td>
+                        <td className="p-3 font-medium">{t.name}</td>
+                        <td className="p-3 font-mono text-xs">
+                          <div className="flex flex-col gap-1">
+                            <span>{t.template_storage_key}</span>
+                            {t.preview_url && (
+                              <a
+                                href={t.preview_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-sans text-action-link hover:underline"
+                              >
+                                {copy.preview}
+                              </a>
+                            )}
+                          </div>
+                        </td>
+                        <td className="p-3">{t.validity_months ?? "—"}</td>
+                        <td className="p-3">{t.is_active ? "active" : "inactive"}</td>
+                        <td className="p-3 space-x-3">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTplModal({
+                                id: t.id,
+                                code: t.code,
+                                name: t.name,
+                                template_storage_key: t.template_storage_key,
+                                validity_months: String(t.validity_months ?? ""),
+                                is_active: !!t.is_active,
+                              })
+                            }
+                            className="text-action-link hover:underline"
+                          >
+                            {copy.edit}
+                          </button>
+                          <button type="button" onClick={() => handleDeleteTemplate(t.id)} className="text-red-600 hover:underline">
+                            {copy.del}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
 
-        {/* Tab 3: Perpanjangan */}
-        {activeTab === "renewal" && (
-          <div className="space-y-4">
+        {revoking && (
+          <ConfirmModal
+            danger
+            title={copy.revokeTitle}
+            message={copy.revokeMsg(revoking.verification_id)}
+            onConfirm={async (reason) => {
+              try {
+                await certificateService.revokeCertificate(revoking.id, reason || "Revoked by administrator");
+                setNoticeType("success");
+                setNotice(copy.revoked);
+                setRevoking(null);
+                loadData();
+              } catch (err) {
+                setNoticeType("warning");
+                setNotice(getApiErrorMessage(err, copy.failed));
+                setRevoking(null);
+              }
+            }}
+            onClose={() => setRevoking(null)}
+          />
+        )}
+
+        {tplModal && (
+          <ModalForm title={tplModal.id ? copy.edit : copy.addTpl} isOpen={!!tplModal} onClose={() => setTplModal(null)} onSubmit={handleSaveTemplate}>
             <div>
-              <label className="block text-xs font-semibold text-text-primary" htmlFor="renewal-status-filter">
-                {copy.statusFilter}
-              </label>
-              <select
-                aria-label={copy.statusFilter}
-                className="mt-1.5 h-10 w-full rounded-sm border border-border-default bg-white px-3 text-sm text-text-secondary outline-none focus:border-brand-navy sm:w-56"
-                id="renewal-status-filter"
-                onChange={(e) => setRenewalStatusFilter(e.target.value)}
-                value={renewalStatusFilter}
-              >
-                <option value="">{copy.allStatuses}</option>
-                <option value="Menunggu persetujuan">{copy.statuses.pendingApproval}</option>
-              </select>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.tplCols.code}</label>
+              <input
+                type="text"
+                value={tplModal.code}
+                onChange={(e) => setTplModal({ ...tplModal, code: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm"
+              />
             </div>
-
-            <FilterTrigger
-              fields={[
-                { key: "status", label: copy.statusFilter, onChange: setRenewalStatusFilter, options: [{ value: "Menunggu persetujuan", label: copy.statuses.pendingApproval }], placeholder: copy.allStatuses, value: renewalStatusFilter },
-              ]}
-              onReset={() => setRenewalStatusFilter("")}
-            />
-
-            <div className="overflow-x-auto border-y border-border-default">
-              <table className="w-full min-w-[1000px] table-fixed border-collapse text-left text-sm">
-                <colgroup>
-                  <col className="w-[25%]" />
-                  <col className="w-[15%]" />
-                  <col className="w-[16%]" />
-                  <col className="w-[16%]" />
-                  <col className="w-[18%]" />
-                  <col className="w-[10%]" />
-                </colgroup>
-                <thead className="bg-[#F9FAFB] text-xs font-semibold text-text-secondary border-b border-border-default">
-                  <tr>
-                    <th className="p-3.5">{copy.tableRenewal.certificate}</th>
-                    <th className="p-3.5">{copy.tableRenewal.employee}</th>
-                    <th className="p-3.5">{copy.tableRenewal.expiryDate}</th>
-                    <th className="p-3.5">{copy.tableRenewal.submittedDate}</th>
-                    <th className="p-3.5">{copy.tableRenewal.status}</th>
-                    <th className="p-3.5">{copy.tableRenewal.action}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-default">
-                  {filteredRenewals.map((item) => (
-                    <tr key={`${item.certificate}-${item.employee}`} className="hover:bg-surface-selected/50">
-                      <td className="p-3.5 font-medium text-text-primary">{item.certificate}</td>
-                      <td className="p-3.5 text-text-secondary">{item.employee}</td>
-                      <td className="p-3.5 text-text-secondary">{item.expiry}</td>
-                      <td className="p-3.5 text-text-secondary">{item.submitted}</td>
-                      <td className="p-3.5">
-                        <span className="inline-flex rounded-sm px-2.5 py-0.5 text-xs font-medium bg-amber-50 text-amber-700">
-                          {item.status === "Menunggu persetujuan" ? copy.statuses.pendingApproval : copy.statuses.submitted}
-                        </span>
-                      </td>
-                      <td className="p-3.5 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setNotice(copy.notice(copy.approve))}
-                          className="text-action-link hover:underline"
-                        >
-                          {copy.approve}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.tplCols.name}</label>
+              <input
+                type="text"
+                value={tplModal.name}
+                onChange={(e) => setTplModal({ ...tplModal, name: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm"
+              />
             </div>
-          </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.uploadLabel}</label>
+              <input
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"
+                onChange={(e) => setTplModal({ ...tplModal, file: e.target.files?.[0] ?? null })}
+                className="block w-full rounded-sm border border-border-default bg-white px-3 py-2 text-xs text-text-primary file:mr-3 file:rounded-sm file:border-0 file:bg-surface-selected file:px-3 file:py-1 file:text-xs file:font-medium file:text-brand-navy"
+              />
+              <p className="mt-1 text-[11px] text-text-secondary">{copy.uploadHint}</p>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.tplCols.key}</label>
+              <input
+                type="text"
+                value={tplModal.template_storage_key}
+                onChange={(e) => setTplModal({ ...tplModal, template_storage_key: e.target.value })}
+                placeholder="certificate-templates/desain.png"
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-text-secondary">{copy.tplCols.validity}</label>
+              <input
+                type="number"
+                value={tplModal.validity_months}
+                onChange={(e) => setTplModal({ ...tplModal, validity_months: e.target.value })}
+                className="h-10 w-full rounded-sm border border-border-default px-3 text-sm"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-sm text-text-primary">
+              <input
+                type="checkbox"
+                checked={tplModal.is_active}
+                onChange={(e) => setTplModal({ ...tplModal, is_active: e.target.checked })}
+                className="size-4 rounded-sm border-border-default"
+              />
+              {copy.activeLabel}
+            </label>
+          </ModalForm>
         )}
 
-        {notice && <Toast message={notice} type="warning" onClose={() => setNotice("")} />}
+        {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
       </div>
     </SuperadminShell>
   );

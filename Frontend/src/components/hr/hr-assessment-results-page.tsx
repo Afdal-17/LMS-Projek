@@ -1,222 +1,223 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
 import { HrShell } from "./hr-shell";
-import { FilterTrigger } from "@/components/ui/filter-trigger";
-import { EmptyState } from "@/components/ui/empty-error-state";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { EmptyState } from "@/components/ui/empty-error-state";
+import { ModalForm } from "@/components/ui/modal-form";
+import { Toast } from "@/components/ui/toast";
+import { assessmentService } from "@/lib/assessmentService";
+import { getApiErrorMessage } from "@/lib/api";
+
+interface EssayAnswerRow {
+  question_id: string;
+  prompt: string;
+  max_points: number;
+  essay_answer_text: string;
+  score_awarded: number;
+}
+
+interface ResultRow {
+  id: string;
+  name: string;
+  assessment: string;
+  attempt: number;
+  score: number;
+  status?: string;
+  result: string;
+  date: string;
+  essay_answers?: EssayAnswerRow[];
+}
 
 const translations = {
   id: {
     pageTitle: "Hasil Asesmen",
-    subtitle: "Nilai dan percobaan asesmen seluruh karyawan.",
-    summary: {
-      passed: "Lulus",
-      failed: "Tidak lulus",
-      average: "Rata-rata nilai",
-    },
-    assessmentFilter: "Asesmen",
-    periodFilter: "Periode",
-    table: {
-      name: "Nama",
-      assessment: "Asesmen",
-      attempt: "Percobaan",
-      score: "Nilai",
-      result: "Hasil",
-      date: "Tanggal",
-    },
-    statuses: {
-      pass: "Lulus",
-      fail: "Tidak lulus",
-    },
+    subtitle: "Riwayat hasil asesmen karyawan dalam cakupan Anda.",
+    name: "Karyawan",
+    assessment: "Asesmen",
+    attempt: "Percobaan",
+    score: "Skor",
+    result: "Hasil",
+    date: "Tanggal",
+    action: "Aksi",
+    gradeEssay: "Nilai Essay",
+    pendingGrading: "Menunggu Penilaian",
+    gradeSaved: "Nilai essay berhasil disimpan.",
+    empty: "Belum ada hasil asesmen.",
+    loading: "Memuat hasil asesmen...",
+    loadFailed: "Gagal memuat hasil asesmen.",
   },
   en: {
     pageTitle: "Assessment Results",
-    subtitle: "Scores and attempts of all employees' assessments.",
-    summary: {
-      passed: "Passed",
-      failed: "Failed",
-      average: "Average score",
-    },
-    assessmentFilter: "Assessment",
-    periodFilter: "Period",
-    table: {
-      name: "Name",
-      assessment: "Assessment",
-      attempt: "Attempt",
-      score: "Score",
-      result: "Result",
-      date: "Date",
-    },
-    statuses: {
-      pass: "Passed",
-      fail: "Failed",
-    },
+    subtitle: "Employee assessment attempt history within your scope.",
+    name: "Employee",
+    assessment: "Assessment",
+    attempt: "Attempt",
+    score: "Score",
+    result: "Result",
+    date: "Date",
+    action: "Action",
+    gradeEssay: "Grade Essay",
+    pendingGrading: "Pending Grading",
+    gradeSaved: "Essay grades saved.",
+    empty: "No assessment results yet.",
+    loading: "Loading results...",
+    loadFailed: "Failed to load assessment results.",
   },
 } as const;
-
-const rows = [
-  { name: "Ayu Pratiwi", assessment: "Keselamatan Kerja Dasar", attempt: 1, score: 86, result: "pass", date: "05 Des 2026" },
-  { name: "Bagas Ramadhan", assessment: "Dasar Analisis Keuangan", attempt: 2, score: 74, result: "fail", date: "06 Des 2026" },
-  { name: "Citra Maharani", assessment: "Prosedur Orientasi", attempt: 1, score: 92, result: "pass", date: "06 Des 2026" },
-  { name: "Dimas Saputra", assessment: "Perlindungan Data Pribadi", attempt: 2, score: 68, result: "fail", date: "07 Des 2026" },
-  { name: "Nabila Putri", assessment: "Komunikasi Pelanggan", attempt: 1, score: 80, result: "pass", date: "08 Des 2026" },
-] as const;
-
-const assessmentOptions = [...new Set(rows.map((row) => row.assessment))];
-const periodOptions = [...new Set(rows.map((row) => row.date.split(" ").slice(1).join(" ")))];
-
-const statusStyles: Record<string, string> = {
-  pass: "bg-emerald-50 text-emerald-700",
-  fail: "bg-red-50 text-red-700",
-};
 
 export default function HrAssessmentResultsPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const copy = translations[locale];
-  const [assessmentFilter, setAssessmentFilter] = useState("");
-  const [periodFilter, setPeriodFilter] = useState("");
+  const [rows, setRows] = useState<ResultRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState<"success" | "warning">("warning");
+  const [gradingRow, setGradingRow] = useState<ResultRow | null>(null);
+  const [essayScores, setEssayScores] = useState<Record<string, number>>({});
 
-  const filteredRows = rows.filter(
-    (row) =>
-      (!assessmentFilter || row.assessment === assessmentFilter) &&
-      (!periodFilter || row.date.split(" ").slice(1).join(" ") === periodFilter),
-  );
+  const loadData = () => {
+    setLoading(true);
+    assessmentService
+      .getResults({ per_page: 50 })
+      .then((res) => setRows(res?.data ?? []))
+      .catch((err) => {
+        setNoticeType("warning");
+        setNotice(getApiErrorMessage(err, copy.loadFailed));
+      })
+      .finally(() => setLoading(false));
+  };
 
-  const passedCount = filteredRows.filter((row) => row.result === "pass").length;
-  const failedCount = filteredRows.length - passedCount;
-  const averageScore = filteredRows.length
-    ? Math.round(
-        filteredRows.reduce((sum, row) => sum + row.score, 0) / filteredRows.length,
-      )
-    : 0;
+  useEffect(() => {
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale]);
 
-  const summary = [
-    { label: copy.summary.passed, value: passedCount },
-    { label: copy.summary.failed, value: failedCount },
-    { label: copy.summary.average, value: averageScore },
-  ];
+  const handleSaveGrades = async () => {
+    if (!gradingRow) return;
+    try {
+      const grades = (gradingRow.essay_answers ?? []).map((ea) => ({
+        question_id: ea.question_id,
+        score_awarded: Number(essayScores[ea.question_id] ?? ea.score_awarded ?? 0),
+      }));
+      await assessmentService.gradeAttempt(gradingRow.id, grades);
+      setGradingRow(null);
+      setNoticeType("success");
+      setNotice(copy.gradeSaved);
+      loadData();
+    } catch (err) {
+      setNoticeType("warning");
+      setNotice(getApiErrorMessage(err, copy.loadFailed));
+    }
+  };
 
   return (
-    <HrShell
-      activePage="assessments"
-      locale={locale}
-      onLocaleChange={setLocale}
-      pageTitle={copy.pageTitle}
-    >
+    <HrShell activePage="assessments" locale={locale} onLocaleChange={setLocale} pageTitle={copy.pageTitle}>
       <div className="space-y-6">
-        <p className="text-sm leading-5 text-text-secondary">{copy.subtitle}</p>
-
-        {/* Strip ringkasan: Lulus, Tidak lulus, Rata-rata nilai */}
-        <div className="flex flex-wrap gap-x-8 gap-y-2 rounded-md bg-[#F9FAFB] px-4 py-3">
-          {summary.map((item) => (
-            <div className="flex items-baseline gap-2" key={item.label}>
-              <span className="text-sm text-text-secondary">{item.label}</span>
-              <span className="text-base font-semibold text-text-primary">{item.value}</span>
-            </div>
-          ))}
-        </div>
-
-        {/* Filter: Asesmen, Periode */}
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative w-full sm:w-56">
-            <select
-              aria-label={copy.assessmentFilter}
-              className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
-              onChange={(event) => setAssessmentFilter(event.target.value)}
-              value={assessmentFilter}
-            >
-              <option value="">{copy.assessmentFilter}</option>
-              {assessmentOptions.map((assessment) => (
-                <option key={assessment} value={assessment}>
-                  {assessment}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary"
-            />
-          </div>
-
-          <div className="relative w-full sm:w-56">
-            <select
-              aria-label={copy.periodFilter}
-              className="h-10 w-full appearance-none rounded-sm border border-border-default bg-white px-3 pr-8 text-sm text-text-secondary outline-none focus:border-brand-navy"
-              onChange={(event) => setPeriodFilter(event.target.value)}
-              value={periodFilter}
-            >
-              <option value="">{copy.periodFilter}</option>
-              {periodOptions.map((period) => (
-                <option key={period} value={period}>
-                  {period}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-3 size-4 text-text-secondary"
-            />
-          </div>
-
-          <FilterTrigger
-            fields={[
-              { key: "assessment", label: copy.assessmentFilter, onChange: setAssessmentFilter, options: assessmentOptions, placeholder: copy.assessmentFilter, value: assessmentFilter },
-              { key: "period", label: copy.periodFilter, onChange: setPeriodFilter, options: periodOptions, placeholder: copy.periodFilter, value: periodFilter },
-            ]}
-            onReset={() => {
-              setAssessmentFilter("");
-              setPeriodFilter("");
-            }}
-          />
-        </div>
-
-        {/* Tabel hasil asesmen */}
-        {filteredRows.length === 0 ? (
-          <EmptyState />
+        <p className="text-sm text-text-secondary">{copy.subtitle}</p>
+        {loading ? (
+          <p className="text-sm text-text-secondary">{copy.loading}</p>
+        ) : rows.length === 0 ? (
+          <EmptyState message={copy.empty} />
         ) : (
-        <div className="overflow-x-auto border-y border-border-default">
-          <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
-            <colgroup>
-              <col className="w-[18%]" />
-              <col className="w-[26%]" />
-              <col className="w-[11%]" />
-              <col className="w-[11%]" />
-              <col className="w-[16%]" />
-              <col className="w-[18%]" />
-            </colgroup>
-            <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-primary">
-              <tr>
-                <th className="p-3.5">{copy.table.name}</th>
-                <th className="p-3.5">{copy.table.assessment}</th>
-                <th className="p-3.5 text-center">{copy.table.attempt}</th>
-                <th className="p-3.5 text-center">{copy.table.score}</th>
-                <th className="p-3.5">{copy.table.result}</th>
-                <th className="p-3.5">{copy.table.date}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-default">
-              {filteredRows.map((row) => (
-                <tr className="hover:bg-surface-selected/50" key={`${row.name}-${row.assessment}`}>
-                  <td className="truncate p-3.5 font-medium text-text-primary">{row.name}</td>
-                  <td className="truncate p-3.5 text-text-secondary">{row.assessment}</td>
-                  <td className="p-3.5 text-center text-text-secondary">{row.attempt}</td>
-                  <td className="p-3.5 text-center text-text-secondary">{row.score}</td>
-                  <td className="p-3.5">
-                    <span
-                      className={`inline-flex rounded-sm px-2.5 py-0.5 text-xs font-medium ${statusStyles[row.result]}`}
-                    >
-                      {copy.statuses[row.result as keyof typeof copy.statuses]}
-                    </span>
-                  </td>
-                  <td className="truncate p-3.5 text-text-secondary">{row.date}</td>
+          <div className="overflow-x-auto border-y border-border-default">
+            <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+              <thead className="border-b border-border-default bg-[#F9FAFB] text-xs font-semibold text-text-secondary">
+                <tr>
+                  <th className="p-3">{copy.name}</th>
+                  <th className="p-3">{copy.assessment}</th>
+                  <th className="p-3">{copy.attempt}</th>
+                  <th className="p-3">{copy.score}</th>
+                  <th className="p-3">{copy.result}</th>
+                  <th className="p-3">{copy.date}</th>
+                  <th className="p-3">{copy.action}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-border-default">
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="p-3 font-medium">{r.name}</td>
+                    <td className="p-3">{r.assessment}</td>
+                    <td className="p-3">{r.attempt}</td>
+                    <td className="p-3">{r.score}</td>
+                    <td className="p-3">
+                      <span
+                        className={`rounded-sm px-2 py-0.5 text-xs ${
+                          r.result === "pass"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : r.result === "pending"
+                              ? "bg-amber-50 text-amber-700"
+                              : "bg-red-50 text-red-600"
+                        }`}
+                      >
+                        {r.status === "pending_manual_grading" ? copy.pendingGrading : r.result}
+                      </span>
+                    </td>
+                    <td className="p-3 text-text-secondary">{r.date}</td>
+                    <td className="p-3">
+                      {r.status === "pending_manual_grading" && (r.essay_answers?.length ?? 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const initial: Record<string, number> = {};
+                            for (const ea of r.essay_answers ?? []) {
+                              initial[ea.question_id] = ea.score_awarded ?? 0;
+                            }
+                            setEssayScores(initial);
+                            setGradingRow(r);
+                          }}
+                          className="text-action-link hover:underline"
+                        >
+                          {copy.gradeEssay}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
+
+        {gradingRow && (
+          <ModalForm
+            title={`${copy.gradeEssay}: ${gradingRow.name}`}
+            isOpen={!!gradingRow}
+            onClose={() => setGradingRow(null)}
+            onSubmit={handleSaveGrades}
+          >
+            <div className="space-y-4">
+              {(gradingRow.essay_answers ?? []).map((ea) => (
+                <div key={ea.question_id} className="space-y-2 rounded-sm border border-border-default p-3 text-sm">
+                  <p className="font-semibold text-text-primary">{ea.prompt}</p>
+                  <p className="rounded-sm bg-[#F9FAFB] p-2 text-xs text-text-secondary">
+                    {ea.essay_answer_text || "—"}
+                  </p>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-text-secondary">
+                      {locale === "id" ? `Skor (Maks. ${ea.max_points})` : `Score (Max ${ea.max_points})`}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={ea.max_points}
+                      value={essayScores[ea.question_id] ?? 0}
+                      onChange={(e) =>
+                        setEssayScores((prev) => ({
+                          ...prev,
+                          [ea.question_id]: Number(e.target.value),
+                        }))
+                      }
+                      className="h-9 w-32 rounded-sm border border-border-default px-3 text-sm"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </ModalForm>
+        )}
+
+        {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
       </div>
     </HrShell>
   );
