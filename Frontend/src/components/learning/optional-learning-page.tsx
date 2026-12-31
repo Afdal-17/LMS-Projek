@@ -14,6 +14,7 @@ interface OptionalCourse {
   code: string;
   title: string;
   description?: string;
+  lessons_count?: number;
 }
 
 const translations = {
@@ -22,7 +23,10 @@ const translations = {
     subtitle: "Pelatihan tambahan untuk pengembangan Anda.",
     search: "Cari kursus...",
     progress: (pct: number) => `Progres ${pct}%`,
+    modules: (n: number) => `${n} modul`,
     start: "Mulai",
+    continueLabel: "Lanjutkan",
+    reviewLabel: "Buka lagi",
     loading: "Memuat kursus opsional...",
     empty: "Belum ada pembelajaran opsional yang tersedia.",
     loadFailed: "Gagal memuat pembelajaran opsional.",
@@ -32,7 +36,10 @@ const translations = {
     subtitle: "Additional training for your development.",
     search: "Search courses...",
     progress: (pct: number) => `${pct}% complete`,
+    modules: (n: number) => `${n} modules`,
     start: "Start",
+    continueLabel: "Continue",
+    reviewLabel: "Review",
     loading: "Loading optional courses...",
     empty: "No optional courses available yet.",
     loadFailed: "Failed to load optional courses.",
@@ -71,17 +78,13 @@ export default function OptionalLearningPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locale]);
 
-  const filtered = courses.filter((c) =>
-    (c.title ?? "").toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = courses.filter((c) => {
+    const q = search.toLowerCase();
+    return (c.title ?? "").toLowerCase().includes(q) || (c.code ?? "").toLowerCase().includes(q);
+  });
 
-  const handleStart = async (course: OptionalCourse) => {
-    try {
-      await courseService.startCourseProgress(course.id);
-      router.push(`/learning?course_id=${course.id}`);
-    } catch (err) {
-      setActionNotice(getApiErrorMessage(err, copy.loadFailed));
-    }
+  const handleStart = (course: OptionalCourse) => {
+    router.push(`/learning?course_id=${course.id}`);
   };
 
   return (
@@ -116,7 +119,10 @@ export default function OptionalLearningPage() {
                 <h2 className="mt-1 text-sm font-semibold leading-5 text-text-primary">
                   {course.title}
                 </h2>
-                <p className="mt-5 text-sm leading-5 text-text-secondary">{copy.progress(pct)}</p>
+                <p className="mt-1 text-xs text-text-secondary">
+                  {copy.modules(course.lessons_count ?? 0)}
+                </p>
+                <p className="mt-4 text-sm leading-5 text-text-secondary">{copy.progress(pct)}</p>
                 <div className="mt-2 h-1 w-full overflow-hidden rounded-sm bg-[#E5E7EB]">
                   <span className="block h-full bg-brand-navy" style={{ width: `${pct}%` }} />
                 </div>
@@ -125,7 +131,7 @@ export default function OptionalLearningPage() {
                   onClick={() => handleStart(course)}
                   type="button"
                 >
-                  {copy.start}
+                  {pct >= 100 ? copy.reviewLabel : pct > 0 ? copy.continueLabel : copy.start}
                 </button>
               </li>
             );

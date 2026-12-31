@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { useSubmitLock } from "@/lib/useSubmitLock";
 
 const translations = {
   id: {
@@ -26,6 +27,7 @@ const translations = {
     notifyOptional: "(opsional)",
     cancel: "Batal",
     submit: "Simpan",
+    processing: "Memproses…",
   },
   en: {
     categoryLabel: "Form Container",
@@ -49,6 +51,7 @@ const translations = {
     notifyOptional: "(optional)",
     cancel: "Cancel",
     submit: "Save",
+    processing: "Processing…",
   },
 } as const;
 
@@ -56,7 +59,7 @@ type ModalFormProps = {
   title?: string;
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: () => void;
+  onSubmit: () => void | Promise<void>;
   children?: React.ReactNode;
   submitLabel?: string;
 };
@@ -65,6 +68,7 @@ export function ModalForm({ title, isOpen, onClose, onSubmit, children, submitLa
   const { locale } = useEmployeeLocale();
   const copy = translations[locale];
   const [attachment, setAttachment] = useState<File | null>(null);
+  const { locked, run } = useSubmitLock();
 
   if (!isOpen) return null;
 
@@ -165,12 +169,11 @@ export function ModalForm({ title, isOpen, onClose, onSubmit, children, submitLa
           </button>
           <button
             type="button"
-            onClick={() => {
-              onSubmit();
-            }}
-            className="h-9 rounded-sm bg-brand-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-sidebar"
+            onClick={() => void run(() => onSubmit())}
+            disabled={locked}
+            className="h-9 rounded-sm bg-brand-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-sidebar disabled:cursor-wait disabled:opacity-60"
           >
-            {submitLabel ?? copy.submit}
+            {locked ? copy.processing : (submitLabel ?? copy.submit)}
           </button>
         </div>
       </div>

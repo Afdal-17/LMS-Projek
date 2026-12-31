@@ -6,6 +6,7 @@ import { useEmployeeLocale } from "@/lib/employee-locale";
 import { ModalForm } from "@/components/ui/modal-form";
 import { EmptyState } from "@/components/ui/empty-error-state";
 import { Toast } from "@/components/ui/toast";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { assessmentService } from "@/lib/assessmentService";
 import { courseService } from "@/lib/courseService";
 import { competencyService } from "@/lib/competencyService";
@@ -180,6 +181,7 @@ export default function SuperadminAssessmentsPage() {
   const [tabLoading, setTabLoading] = useState(false);
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
+  const [deleting, setDeleting] = useState<{ id: string; label: string; kind: "assessment" | "question" } | null>(null);
   const [gradingRow, setGradingRow] = useState<ResultRow | null>(null);
   const [essayScores, setEssayScores] = useState<Record<string, number>>({});
   const [questionModal, setQuestionModal] = useState<{
@@ -512,7 +514,17 @@ export default function SuperadminAssessmentsPage() {
                           >
                             {copy.edit}
                           </button>
-                          <button type="button" onClick={() => handleDelete(a.id)} className="text-red-600 hover:underline">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleting({
+                                id: a.id,
+                                label: locale === "en" ? a.title_en || a.title_id : a.title_id,
+                                kind: "assessment",
+                              })
+                            }
+                            className="text-red-600 hover:underline"
+                          >
                             {copy.del}
                           </button>
                         </td>
@@ -619,7 +631,17 @@ export default function SuperadminAssessmentsPage() {
                           >
                             {copy.edit}
                           </button>
-                          <button type="button" onClick={() => deleteQuestion(q.id)} className="text-red-600 hover:underline">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleting({
+                                id: q.id,
+                                label: (locale === "en" ? q.prompt_en || q.prompt_id : q.prompt_id) || q.id,
+                                kind: "question",
+                              })
+                            }
+                            className="text-red-600 hover:underline"
+                          >
                             {copy.del}
                           </button>
                         </td>
@@ -1220,6 +1242,16 @@ export default function SuperadminAssessmentsPage() {
         )}
 
         {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
+        {deleting && (
+          <ConfirmModal
+            danger
+            itemLabel={deleting.label}
+            onConfirm={() =>
+              deleting.kind === "assessment" ? handleDelete(deleting.id) : deleteQuestion(deleting.id)
+            }
+            onClose={() => setDeleting(null)}
+          />
+        )}
       </div>
     </SuperadminShell>
   );

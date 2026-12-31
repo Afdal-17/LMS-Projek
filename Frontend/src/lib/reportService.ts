@@ -9,12 +9,21 @@ export const reportService = {
     const res = await api.get(`/reports/${reportType}/export`, { params, responseType: 'blob' });
     return res.data;
   },
-  async getNotifications() {
-    const res = await api.get("/notifications");
+  async getNotifications(params?: {
+    is_read?: 0 | 1;
+    event_type?: string;
+    page?: number;
+    per_page?: number;
+  }) {
+    const res = await api.get("/notifications", { params });
     return res.data;
   },
   async markNotificationRead(id: string) {
     const res = await api.post(`/notifications/${id}/read`);
+    return res.data;
+  },
+  async markAllNotificationsRead() {
+    const res = await api.post("/notifications/read-all");
     return res.data;
   },
   async getHrisSyncLogs() {

@@ -60,6 +60,8 @@ const translations = {
     latestScore: "Skor Terakhir",
     passedBadge: "Lulus",
     failedBadge: "Belum Lulus",
+    pendingGradingBadge: "Menunggu Penilaian",
+    submittedPending: "Asesmen berhasil dikirim! Menunggu penilaian manual untuk soal essay.",
     attemptsExhausted: "Batas percobaan tercapai",
     timeLeft: (secs: number) => {
       const m = Math.floor(secs / 60);
@@ -92,6 +94,8 @@ const translations = {
     latestScore: "Latest Score",
     passedBadge: "Passed",
     failedBadge: "Failed",
+    pendingGradingBadge: "Pending Grading",
+    submittedPending: "Assessment submitted! Waiting for manual grading of essay questions.",
     attemptsExhausted: "Attempt limit reached",
     timeLeft: (secs: number) => {
       const m = Math.floor(secs / 60);
@@ -115,7 +119,7 @@ export default function AssessmentsPage() {
     questions: QuestionRow[];
   } | null>(null);
   const [attemptSummaries, setAttemptSummaries] = useState<
-    Record<string, { count: number; latestScore: number | null; passed: boolean }>
+    Record<string, { count: number; latestScore: number | null; passed: boolean; pendingGrading: boolean }>
   >({});
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [answers, setAnswers] = useState<Record<string, { optionId?: string; essay?: string }>>({});
@@ -134,19 +138,26 @@ export default function AssessmentsPage() {
             try {
               const attRes = await assessmentService.getAttempts(a.id);
               const atts: Array<{ score?: number | null; status?: string }> = attRes?.data ?? [];
-              const finished = atts.filter((t) => t.status === "submitted" || t.status === "graded" || t.score !== null);
+              const finished = atts.filter(
+                (t) => t.status === "submitted" || t.status === "graded" || t.status === "passed" || t.status === "failed" || t.status === "pending_manual_grading"
+              );
               const latest = finished[0];
-              const latestScore = latest?.score !== null && latest?.score !== undefined ? Number(latest.score) : null;
+              const pendingGrading = latest?.status === "pending_manual_grading";
+              const latestScore =
+                !pendingGrading && latest?.score !== null && latest?.score !== undefined
+                  ? Number(latest.score)
+                  : null;
               return [
                 a.id,
                 {
                   count: atts.length,
                   latestScore,
                   passed: latestScore !== null && latestScore >= Number(a.passing_grade),
+                  pendingGrading,
                 },
               ] as const;
             } catch {
-              return [a.id, { count: 0, latestScore: null, passed: false }] as const;
+              return [a.id, { count: 0, latestScore: null, passed: false, pendingGrading: false }] as const;
             }
           })
         );
@@ -222,10 +233,16 @@ export default function AssessmentsPage() {
         essay_answer_text: answers[q.id]?.essay ?? null,
       }));
       const res = await assessmentService.submitAssessment(activeAttempt.attemptId, payload);
-      const score = Number(res?.data?.score ?? 0);
-      const passed = score >= Number(activeAttempt.assessment.passing_grade);
-      setNoticeType(passed ? "success" : "warning");
-      setActionNotice(copy.submittedResult(score, passed));
+      const status = res?.data?.status;
+      if (status === "pending_manual_grading") {
+        setNoticeType("success");
+        setActionNotice(copy.submittedPending);
+      } else {
+        const score = Number(res?.data?.score ?? 0);
+        const passed = score >= Number(activeAttempt.assessment.passing_grade);
+        setNoticeType(passed ? "success" : "warning");
+        setActionNotice(copy.submittedResult(score, passed));
+      }
       setActiveAttempt(null);
       loadAssessments();
     } catch (err) {
@@ -284,14 +301,18 @@ export default function AssessmentsPage() {
                     <td className="px-4 text-text-secondary">{assessment.code}</td>
                     <th className="px-4 text-left font-normal">
                       <div>{title}</div>
-                      {summary?.latestScore !== null && summary?.latestScore !== undefined && (
+                      {summary?.pendingGrading ? (
+                        <div className="mt-0.5 text-xs font-medium text-[#B45309]">
+                          {copy.pendingGradingBadge}
+                        </div>
+                      ) : summary?.latestScore !== null && summary?.latestScore !== undefined ? (
                         <div className="mt-0.5 text-xs text-text-secondary">
                           {copy.latestScore}: {summary.latestScore} ·{" "}
                           <span className={summary.passed ? "text-[#15803D]" : "text-[#B91C1C]"}>
                             {summary.passed ? copy.passedBadge : copy.failedBadge}
                           </span>
                         </div>
-                      )}
+                      ) : null}
                     </th>
                     <td className="px-4">{copy.minutes(assessment.time_limit_minutes)}</td>
                     <td className="px-4">{copy.attemptsUsed(used, assessment.max_attempts)}</td>

@@ -7,6 +7,7 @@ import { useEmployeeLocale } from "@/lib/employee-locale";
 import { Toast } from "@/components/ui/toast";
 import { EmptyState } from "@/components/ui/empty-error-state";
 import { courseService } from "@/lib/courseService";
+import { learningPathService } from "@/lib/learningPathService";
 import { getApiErrorMessage } from "@/lib/api";
 
 interface MandatoryCourse {
@@ -25,6 +26,7 @@ const translations = {
     title: "Judul",
     lessons: "Modul",
     progress: "Progres",
+    dueDate: "Tenggat",
     status: "Status",
     action: "Aksi",
     inProgress: "Berjalan",
@@ -42,6 +44,7 @@ const translations = {
     title: "Title",
     lessons: "Modules",
     progress: "Progress",
+    dueDate: "Due Date",
     status: "Status",
     action: "Action",
     inProgress: "In progress",
@@ -59,6 +62,7 @@ export default function MandatoryLearningPage() {
   const { locale, setLocale } = useEmployeeLocale();
   const [courses, setCourses] = useState<MandatoryCourse[]>([]);
   const [progressMap, setProgressMap] = useState<Map<string, number>>(new Map());
+  const [dueMap, setDueMap] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [actionNotice, setActionNotice] = useState("");
   const copy = translations[locale];
@@ -68,14 +72,23 @@ export default function MandatoryLearningPage() {
     Promise.all([
       courseService.getCourses({ status: "published", mandatory: 1, per_page: 50 }),
       courseService.getMyProgress().catch(() => ({ data: [] })),
+      learningPathService.getLearningAssignments({ per_page: 100 }).catch(() => ({ data: [] })),
     ])
-      .then(([coursesRes, progRes]) => {
+      .then(([coursesRes, progRes, assignRes]) => {
         setCourses(coursesRes?.data ?? []);
         const map = new Map<string, number>();
         for (const p of progRes?.data ?? []) {
           map.set(p.course_id, Math.round(Number(p.progress_percentage ?? 0)));
         }
         setProgressMap(map);
+
+        const dues = new Map<string, string>();
+        for (const a of assignRes?.data ?? []) {
+          if (a.item_type === "course" && a.item_id && a.due_at) {
+            dues.set(a.item_id, a.due_at);
+          }
+        }
+        setDueMap(dues);
       })
       .catch((err) => {
         setCourses([]);
@@ -105,14 +118,15 @@ export default function MandatoryLearningPage() {
         </div>
       ) : (
         <div className="mt-7 overflow-x-auto">
-          <table className="w-full min-w-[820px] table-fixed border-collapse text-left">
+          <table className="w-full min-w-[880px] table-fixed border-collapse text-left">
             <colgroup>
-              <col className="w-[14%]" />
-              <col className="w-[34%]" />
-              <col className="w-[10%]" />
-              <col className="w-[16%]" />
-              <col className="w-[14%]" />
+              <col className="w-[13%]" />
+              <col className="w-[29%]" />
+              <col className="w-[9%]" />
+              <col className="w-[15%]" />
+              <col className="w-[13%]" />
               <col className="w-[12%]" />
+              <col className="w-[9%]" />
             </colgroup>
             <thead>
               <tr className="border-b border-border-default text-sm text-text-secondary">
@@ -120,6 +134,7 @@ export default function MandatoryLearningPage() {
                 <th className="pb-3 font-normal">{copy.title}</th>
                 <th className="pb-3 font-normal">{copy.lessons}</th>
                 <th className="pb-3 font-normal">{copy.progress}</th>
+                <th className="pb-3 font-normal">{copy.dueDate}</th>
                 <th className="pb-3 font-normal">{copy.status}</th>
                 <th className="pb-3 font-normal">{copy.action}</th>
               </tr>
@@ -127,6 +142,7 @@ export default function MandatoryLearningPage() {
             <tbody>
               {courses.map((course) => {
                 const pct = progressMap.get(course.id) ?? 0;
+                const due = dueMap.get(course.id);
                 const statusLabel =
                   pct >= 100 ? copy.complete : pct > 0 ? copy.inProgress : copy.notStarted;
                 return (
@@ -139,6 +155,15 @@ export default function MandatoryLearningPage() {
                       <span className="block h-1 w-full bg-[#E5E7EB]">
                         <span className="block h-full bg-brand-navy" style={{ width: `${pct}%` }} />
                       </span>
+                    </td>
+                    <td className="text-sm text-text-secondary">
+                      {due
+                        ? new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-GB", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          }).format(new Date(due))
+                        : "—"}
                     </td>
                     <td>
                       <span

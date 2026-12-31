@@ -33,7 +33,8 @@ export type EmployeePage =
   | "competencies"
   | "certificates"
   | "history"
-  | "profile";
+  | "profile"
+  | "notifications";
 
 type EmployeeShellProps = {
   activePage: EmployeePage;

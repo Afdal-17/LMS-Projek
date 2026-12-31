@@ -9,6 +9,7 @@ import { Toast } from "@/components/ui/toast";
 import { certificateService } from "@/lib/certificateService";
 import { organizationService } from "@/lib/organizationService";
 import { courseService } from "@/lib/courseService";
+import { getCachedAuthUser } from "@/lib/authService";
 import { getApiErrorMessage } from "@/lib/api";
 
 interface CertRow {
@@ -102,7 +103,14 @@ export default function HrCertificatesPage() {
     ])
       .then(([cRes, eRes, tRes, coRes]) => {
         setRows(cRes?.data ?? []);
-        setEmployees((eRes?.data ?? []).map((e: any) => ({ id: e.id, label: e.full_name })));
+        // Sertifikat tidak boleh diterbitkan ke diri sendiri — sembunyikan
+        // employee milik pengguna login dari pilihan modal "Terbitkan".
+        const currentEmployeeId = getCachedAuthUser()?.employee?.id;
+        setEmployees(
+          (eRes?.data ?? [])
+            .filter((e: any) => e.id !== currentEmployeeId)
+            .map((e: any) => ({ id: e.id, label: e.full_name }))
+        );
         setTemplates((tRes?.data ?? []).map((t: any) => ({ id: t.id, label: t.name })));
         setCourses((coRes?.data ?? []).map((c: any) => ({ id: c.id, label: c.title || c.code })));
       })

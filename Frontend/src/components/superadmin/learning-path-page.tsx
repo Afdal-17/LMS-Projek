@@ -6,6 +6,7 @@ import { useEmployeeLocale } from "@/lib/employee-locale";
 import { ModalForm } from "@/components/ui/modal-form";
 import { EmptyState } from "@/components/ui/empty-error-state";
 import { Toast } from "@/components/ui/toast";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { learningPathService } from "@/lib/learningPathService";
 import { organizationService } from "@/lib/organizationService";
 import { courseService } from "@/lib/courseService";
@@ -160,6 +161,7 @@ export default function SuperadminLearningPathPage() {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
+  const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null);
   const [modal, setModal] = useState<{
     id?: string;
     code: string;
@@ -651,7 +653,12 @@ export default function SuperadminLearningPathPage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => handleDeleteItem(item.id)}
+                        onClick={() =>
+                          setDeleting({
+                            id: item.id,
+                            label: resolveCatalogLabel(item.item_type, item.item_id),
+                          })
+                        }
                         className="shrink-0 text-red-600 hover:underline"
                       >
                         {copy.deleteItem}
@@ -722,6 +729,14 @@ export default function SuperadminLearningPathPage() {
         )}
 
         {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
+        {deleting && (
+          <ConfirmModal
+            danger
+            itemLabel={deleting.label}
+            onConfirm={() => handleDeleteItem(deleting.id)}
+            onClose={() => setDeleting(null)}
+          />
+        )}
       </div>
     </SuperadminShell>
   );

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useEmployeeLocale } from "@/lib/employee-locale";
+import { useSubmitLock } from "@/lib/useSubmitLock";
 
 const translations = {
   id: {
@@ -12,6 +13,10 @@ const translations = {
     cancel: "Batal",
     proceed: "Lanjutkan",
     deactivate: "Nonaktifkan",
+    deleteTitle: "Konfirmasi penghapusan",
+    deleteMsg: (label: string) => `Apakah Anda yakin untuk menghapus "${label}"?`,
+    deleteAction: "Hapus",
+    processing: "Memproses…",
   },
   en: {
     netralLabel: "Neutral",
@@ -21,6 +26,10 @@ const translations = {
     cancel: "Cancel",
     proceed: "Proceed",
     deactivate: "Deactivate",
+    deleteTitle: "Delete confirmation",
+    deleteMsg: (label: string) => `Are you sure you want to delete "${label}"?`,
+    deleteAction: "Delete",
+    processing: "Processing…",
   },
 } as const;
 
@@ -29,22 +38,36 @@ type ConfirmModalProps = {
   message?: string;
   danger?: boolean;
   actionLabel?: string;
-  onConfirm: (reason?: string) => void;
+  /** Label tombol di header kanan; menimpa default "Nonaktifkan"/"Ingatkan / Perpanjang". */
+  headerActionLabel?: string;
+  /** Isi item yang akan dihapus — mengaktifkan mode konfirmasi hapus. */
+  itemLabel?: string;
+  onConfirm: (reason?: string) => void | Promise<void>;
   onClose: () => void;
 };
 
-export function ConfirmModal({ title, message, danger = false, actionLabel, onConfirm, onClose }: ConfirmModalProps) {
+export function ConfirmModal({ title, message, danger = false, actionLabel, headerActionLabel, itemLabel, onConfirm, onClose }: ConfirmModalProps) {
   const { locale } = useEmployeeLocale();
   const copy = translations[locale];
   const [reason, setReason] = useState("");
+  const { locked, run } = useSubmitLock();
 
-  const defaultTitle = danger 
-    ? (locale === "id" ? "Konfirmasi penonaktifan" : "Deactivation confirmation") 
-    : (locale === "id" ? "Konfirmasi tindakan" : "Action confirmation");
+  const isDelete = itemLabel !== undefined;
 
-  const defaultMessage = danger
-    ? (locale === "id" ? "Tindakan ini akan menonaktifkan item yang dipilih." : "This action will deactivate the selected item.")
-    : (locale === "id" ? "Lanjutkan tindakan ini?" : "Proceed with this action?");
+  const defaultTitle = isDelete
+    ? copy.deleteTitle
+    : danger
+      ? (locale === "id" ? "Konfirmasi penonaktifan" : "Deactivation confirmation")
+      : (locale === "id" ? "Konfirmasi tindakan" : "Action confirmation");
+
+  const defaultMessage = isDelete
+    ? copy.deleteMsg(itemLabel)
+    : danger
+      ? (locale === "id" ? "Tindakan ini akan menonaktifkan item yang dipilih." : "This action will deactivate the selected item.")
+      : (locale === "id" ? "Lanjutkan tindakan ini?" : "Proceed with this action?");
+
+  const headerAction = headerActionLabel ?? (isDelete ? copy.deleteAction : danger ? copy.deactivate : (locale === "id" ? "Ingatkan / Perpanjang" : "Remind / Renew"));
+  const buttonLabel = actionLabel ?? (isDelete ? copy.deleteAction : danger ? copy.deactivate : copy.proceed);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -60,7 +83,7 @@ export function ConfirmModal({ title, message, danger = false, actionLabel, onCo
             {danger ? copy.bahayaLabel : copy.netralLabel}
           </span>
           <span className={`text-xs font-semibold ${danger ? "text-red-600" : "text-text-secondary"}`}>
-            {danger ? copy.deactivate : (locale === "id" ? "Ingatkan / Perpanjang" : "Remind / Renew")}
+            {headerAction}
           </span>
         </div>
 
@@ -97,17 +120,20 @@ export function ConfirmModal({ title, message, danger = false, actionLabel, onCo
           </button>
           <button
             type="button"
-            onClick={() => {
-              onConfirm(reason);
-              onClose();
-            }}
-            className={`h-9 rounded-sm px-4 text-sm font-semibold text-white transition-colors ${
+            onClick={() =>
+              void run(async () => {
+                await onConfirm(reason);
+                onClose();
+              })
+            }
+            disabled={locked}
+            className={`h-9 rounded-sm px-4 text-sm font-semibold text-white transition-colors disabled:cursor-wait disabled:opacity-60 ${
               danger 
                 ? "bg-red-600 hover:bg-red-700" 
                 : "bg-brand-navy hover:bg-brand-sidebar"
             }`}
           >
-            {actionLabel ?? (danger ? copy.deactivate : copy.proceed)}
+            {locked ? copy.processing : buttonLabel}
           </button>
         </div>
       </div>

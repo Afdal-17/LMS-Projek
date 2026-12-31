@@ -34,7 +34,8 @@ export type HrPage =
   | "evaluations"
   | "certificates"
   | "reports"
-  | "profile";
+  | "profile"
+  | "notifications";
 
 type HrShellProps = {
   activePage: HrPage;

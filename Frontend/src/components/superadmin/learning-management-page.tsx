@@ -6,6 +6,7 @@ import { useEmployeeLocale } from "@/lib/employee-locale";
 import { ModalForm } from "@/components/ui/modal-form";
 import { EmptyState } from "@/components/ui/empty-error-state";
 import { Toast } from "@/components/ui/toast";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { courseService } from "@/lib/courseService";
 import { getApiErrorMessage } from "@/lib/api";
 
@@ -167,6 +168,7 @@ export default function SuperadminLearningManagementPage() {
   const [aggregateTick, setAggregateTick] = useState(0);
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
+  const [deleting, setDeleting] = useState<{ id: string; label: string; kind: "course" | "material" } | null>(null);
 
   const [courseModal, setCourseModal] = useState<{
     id?: string;
@@ -591,7 +593,7 @@ export default function SuperadminLearningManagementPage() {
                           )}
                           <button
                             type="button"
-                            onClick={() => handleAction(() => courseService.deleteCourse(c.id), copy.deleted)}
+                            onClick={() => setDeleting({ id: c.id, label: c.title || c.code, kind: "course" })}
                             className="text-red-600 hover:underline"
                           >
                             {copy.delete}
@@ -809,7 +811,9 @@ export default function SuperadminLearningManagementPage() {
                           )}
                           <button
                             type="button"
-                            onClick={() => handleDeleteMaterial(material.id)}
+                            onClick={() =>
+                              setDeleting({ id: material.id, label: material.original_name || material.id, kind: "material" })
+                            }
                             className="text-red-600 hover:underline"
                           >
                             {copy.delete}
@@ -1052,6 +1056,18 @@ export default function SuperadminLearningManagementPage() {
         )}
 
         {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
+        {deleting && (
+          <ConfirmModal
+            danger
+            itemLabel={deleting.label}
+            onConfirm={() =>
+              deleting.kind === "course"
+                ? handleAction(() => courseService.deleteCourse(deleting.id), copy.deleted)
+                : handleDeleteMaterial(deleting.id)
+            }
+            onClose={() => setDeleting(null)}
+          />
+        )}
       </div>
     </SuperadminShell>
   );

@@ -73,6 +73,18 @@ export function MobileNav({
             aria-label={copy.navigation}
             className="absolute inset-y-0 left-0 flex w-[280px] max-w-[85vw] flex-col overflow-y-auto bg-brand-navy text-white shadow-2xl"
           >
+            {/* Foto latar sidebar (desain baru): overlay navy, foto tampil menyeluruh */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                backgroundImage: "url('/Sidebar.jpg')",
+                backgroundPosition: "top center",
+                backgroundSize: "cover",
+                opacity: 0.15,
+              }}
+            />
+
             <div className="relative shrink-0 px-6 pt-8">
               <img
                 alt="Corporate LMS"
@@ -91,7 +103,7 @@ export function MobileNav({
               </button>
             </div>
 
-            <div className="mt-4 flex shrink-0 flex-col gap-1 px-2">
+            <div className="relative mt-4 flex shrink-0 flex-col gap-1 px-2">
               {items.map(({ active, href, icon: Icon, id, label }) => {
                 const className = `flex items-center gap-3 rounded-sm px-3 py-2 text-sm ${
                   active
@@ -125,7 +137,7 @@ export function MobileNav({
             </div>
 
             {footer && (
-              <div className="mt-auto shrink-0 border-t border-white/10 px-5 py-4 text-sm">
+              <div className="relative mt-auto shrink-0 border-t border-white/10 px-5 py-4 text-sm">
                 {footer}
               </div>
             )}

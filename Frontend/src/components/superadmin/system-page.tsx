@@ -10,6 +10,7 @@ import { Toast } from "@/components/ui/toast";
 import { systemService } from "@/lib/systemService";
 import { reportService } from "@/lib/reportService";
 import { getApiErrorMessage } from "@/lib/api";
+import { useSubmitLock } from "@/lib/useSubmitLock";
 
 type TabKey = "localization" | "notification" | "storage" | "sso" | "audit" | "settings";
 
@@ -228,6 +229,7 @@ export default function SuperadminSystemPage() {
   const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
   const [modal, setModal] = useState<{ key: string; value: string } | null>(null);
   const [ruleModal, setRuleModal] = useState<NotificationRule | null>(null);
+  const { locked, run } = useSubmitLock();
 
   const settingValue = (list: SettingRow[], key: string, fallback: string) =>
     list.find((s) => s.key === key)?.value ?? fallback;
@@ -471,8 +473,9 @@ export default function SuperadminSystemPage() {
               </div>
               <button
                 type="button"
-                onClick={saveLocalization}
-                className="mt-5 rounded-sm bg-brand-navy px-4 py-2 text-sm font-medium text-white hover:bg-brand-sidebar"
+                onClick={() => void run(() => saveLocalization())}
+                disabled={locked}
+                className="mt-5 rounded-sm bg-brand-navy px-4 py-2 text-sm font-medium text-white hover:bg-brand-sidebar disabled:cursor-wait disabled:opacity-60"
               >
                 {copy.save}
               </button>
@@ -590,8 +593,9 @@ export default function SuperadminSystemPage() {
               </div>
               <button
                 type="button"
-                onClick={saveStorage}
-                className="mt-5 rounded-sm bg-brand-navy px-4 py-2 text-sm font-medium text-white hover:bg-brand-sidebar"
+                onClick={() => void run(() => saveStorage())}
+                disabled={locked}
+                className="mt-5 rounded-sm bg-brand-navy px-4 py-2 text-sm font-medium text-white hover:bg-brand-sidebar disabled:cursor-wait disabled:opacity-60"
               >
                 {copy.save}
               </button>
@@ -716,8 +720,9 @@ export default function SuperadminSystemPage() {
               <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={saveSso}
-                  className="rounded-sm bg-brand-navy px-4 py-2 text-sm font-medium text-white hover:bg-brand-sidebar"
+                  onClick={() => void run(() => saveSso())}
+                  disabled={locked}
+                  className="rounded-sm bg-brand-navy px-4 py-2 text-sm font-medium text-white hover:bg-brand-sidebar disabled:cursor-wait disabled:opacity-60"
                 >
                   {copy.save}
                 </button>

@@ -32,7 +32,8 @@ type ManagerPage =
   | "competencies"
   | "recommendations"
   | "reports"
-  | "profile";
+  | "profile"
+  | "notifications";
 
 type ManagerShellProps = {
   activePage: ManagerPage;

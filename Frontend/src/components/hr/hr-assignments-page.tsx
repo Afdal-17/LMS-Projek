@@ -6,10 +6,12 @@ import { useEmployeeLocale } from "@/lib/employee-locale";
 import { ModalForm } from "@/components/ui/modal-form";
 import { EmptyState } from "@/components/ui/empty-error-state";
 import { Toast } from "@/components/ui/toast";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { learningPathService } from "@/lib/learningPathService";
 import { organizationService } from "@/lib/organizationService";
 import { courseService } from "@/lib/courseService";
 import { getApiErrorMessage } from "@/lib/api";
+import { useSubmitLock } from "@/lib/useSubmitLock";
 
 interface EmpOpt {
   id: string;
@@ -99,6 +101,8 @@ export default function HrAssignmentsPage() {
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
   const [modal, setModal] = useState<{ employee_id: string; item_id: string; due_at: string } | null>(null);
+  const { locked, run } = useSubmitLock();
+  const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -233,15 +237,17 @@ export default function HrAssignmentsPage() {
                           <>
                             <button
                               type="button"
-                              onClick={() => handleAction("remind", r.id)}
-                              className="text-action-link hover:underline"
+                              onClick={() => void run(() => handleAction("remind", r.id))}
+                              disabled={locked}
+                              className="text-action-link hover:underline disabled:opacity-50"
                             >
                               {copy.remind}
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleAction("complete", r.id)}
-                              className="text-emerald-700 hover:underline"
+                              onClick={() => void run(() => handleAction("complete", r.id))}
+                              disabled={locked}
+                              className="text-emerald-700 hover:underline disabled:opacity-50"
                             >
                               {copy.complete}
                             </button>
@@ -249,8 +255,9 @@ export default function HrAssignmentsPage() {
                         )}
                         <button
                           type="button"
-                          onClick={() => handleAction("delete", r.id)}
-                          className="text-red-600 hover:underline"
+                          onClick={() => setDeleting({ id: r.id, label: `${r.employee?.full_name || "—"} — ${title}` })}
+                          disabled={locked}
+                          className="text-red-600 hover:underline disabled:opacity-50"
                         >
                           {copy.del}
                         </button>
@@ -306,6 +313,14 @@ export default function HrAssignmentsPage() {
         )}
 
         {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
+        {deleting && (
+          <ConfirmModal
+            danger
+            itemLabel={deleting.label}
+            onConfirm={() => handleAction("delete", deleting.id)}
+            onClose={() => setDeleting(null)}
+          />
+        )}
       </div>
     </HrShell>
   );

@@ -106,6 +106,7 @@ export default function SuperadminCertificationsPage() {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
+  const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null);
   const [revoking, setRevoking] = useState<CertRow | null>(null);
   const [tplModal, setTplModal] = useState<{
     id?: string;
@@ -421,7 +422,11 @@ export default function SuperadminCertificationsPage() {
                           >
                             {copy.edit}
                           </button>
-                          <button type="button" onClick={() => handleDeleteTemplate(t.id)} className="text-red-600 hover:underline">
+                          <button
+                            type="button"
+                            onClick={() => setDeleting({ id: t.id, label: t.name })}
+                            className="text-red-600 hover:underline"
+                          >
                             {copy.del}
                           </button>
                         </td>
@@ -518,6 +523,14 @@ export default function SuperadminCertificationsPage() {
         )}
 
         {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
+        {deleting && (
+          <ConfirmModal
+            danger
+            itemLabel={deleting.label}
+            onConfirm={() => handleDeleteTemplate(deleting.id)}
+            onClose={() => setDeleting(null)}
+          />
+        )}
       </div>
     </SuperadminShell>
   );

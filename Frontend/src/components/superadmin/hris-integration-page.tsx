@@ -8,9 +8,11 @@ import { ModalForm } from "@/components/ui/modal-form";
 import { EmptyState } from "@/components/ui/empty-error-state";
 import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import { Toast } from "@/components/ui/toast";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { reportService } from "@/lib/reportService";
 import { systemService } from "@/lib/systemService";
 import { getApiErrorMessage } from "@/lib/api";
+import { useSubmitLock } from "@/lib/useSubmitLock";
 
 interface SyncLogRow {
   id: string;
@@ -254,6 +256,8 @@ export default function SuperadminHrisIntegrationPage() {
   const [syncLogs, setSyncLogs] = useState<SyncLogRow[]>([]);
   const [fieldMappings, setFieldMappings] = useState<FieldMappingRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const { locked, run } = useSubmitLock();
+  const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null);
 
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [syncRecordsJson, setSyncRecordsJson] = useState(
@@ -708,8 +712,8 @@ export default function SuperadminHrisIntegrationPage() {
             <div className="mt-6 flex gap-3">
               <button
                 type="button"
-                disabled={loading}
-                onClick={handleSaveApiConfig}
+                onClick={() => void run(() => handleSaveApiConfig())}
+                disabled={loading || locked}
                 className="rounded-sm bg-brand-navy px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-sidebar disabled:opacity-50"
               >
                 {copy.form.save}
@@ -896,7 +900,7 @@ export default function SuperadminHrisIntegrationPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDeleteMapping(item.id)}
+                            onClick={() => setDeleting({ id: item.id, label: item.hris_field })}
                             className="text-red-600 hover:underline"
                           >
                             {copy.delete}
@@ -996,6 +1000,14 @@ export default function SuperadminHrisIntegrationPage() {
         )}
 
         {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
+        {deleting && (
+          <ConfirmModal
+            danger
+            itemLabel={deleting.label}
+            onConfirm={() => handleDeleteMapping(deleting.id)}
+            onClose={() => setDeleting(null)}
+          />
+        )}
       </div>
     </SuperadminShell>
   );

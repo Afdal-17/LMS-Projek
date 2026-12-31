@@ -38,7 +38,8 @@ type SuperadminPage =
   | "hris-integration"
   | "reports"
   | "system"
-  | "profile";
+  | "profile"
+  | "notifications";
 
 type SuperadminShellProps = {
   activePage: SuperadminPage;

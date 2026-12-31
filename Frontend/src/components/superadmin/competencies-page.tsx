@@ -6,6 +6,7 @@ import { useEmployeeLocale } from "@/lib/employee-locale";
 import { ModalForm } from "@/components/ui/modal-form";
 import { EmptyState } from "@/components/ui/empty-error-state";
 import { Toast } from "@/components/ui/toast";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { competencyService } from "@/lib/competencyService";
 import { evaluationService } from "@/lib/evaluationService";
 import { organizationService } from "@/lib/organizationService";
@@ -164,6 +165,7 @@ export default function SuperadminCompetenciesPage() {
   const [tabLoading, setTabLoading] = useState(false);
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
+  const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null);
   const [modal, setModal] = useState<{ id?: string; code: string; name_id: string; name_en: string } | null>(null);
 
   // Data dasar (Kerangka + Gap) dimuat saat halaman dibuka.
@@ -360,7 +362,16 @@ export default function SuperadminCompetenciesPage() {
                           >
                             {copy.edit}
                           </button>
-                          <button type="button" onClick={() => handleDelete(c.id)} className="text-red-600 hover:underline">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleting({
+                                id: c.id,
+                                label: (locale === "en" ? c.name_en || c.name_id : c.name_id) || c.code,
+                              })
+                            }
+                            className="text-red-600 hover:underline"
+                          >
                             {copy.del}
                           </button>
                         </td>
@@ -592,6 +603,14 @@ export default function SuperadminCompetenciesPage() {
         )}
 
         {notice && <Toast message={notice} type={noticeType} onClose={() => setNotice("")} />}
+        {deleting && (
+          <ConfirmModal
+            danger
+            itemLabel={deleting.label}
+            onConfirm={() => handleDelete(deleting.id)}
+            onClose={() => setDeleting(null)}
+          />
+        )}
       </div>
     </SuperadminShell>
   );

@@ -9,6 +9,7 @@ import { competencyService } from "@/lib/competencyService";
 import { learningPathService } from "@/lib/learningPathService";
 import { courseService } from "@/lib/courseService";
 import { getApiErrorMessage } from "@/lib/api";
+import { useSubmitLock } from "@/lib/useSubmitLock";
 
 interface GapEmp {
   employee_id: string;
@@ -60,6 +61,7 @@ export default function ManagerRecommendationsPage() {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
+  const { locked, run } = useSubmitLock();
 
   useEffect(() => {
     setLoading(true);
@@ -138,8 +140,9 @@ export default function ManagerRecommendationsPage() {
                     <td className="p-3">
                       <button
                         type="button"
-                        onClick={() => handleAssign(g.employee_id)}
-                        className="text-action-link hover:underline"
+                        onClick={() => void run(() => handleAssign(g.employee_id))}
+                        disabled={locked}
+                        className="text-action-link hover:underline disabled:opacity-50"
                       >
                         {copy.action}
                       </button>

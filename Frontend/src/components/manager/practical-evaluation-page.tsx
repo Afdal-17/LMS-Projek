@@ -8,6 +8,7 @@ import { Toast } from "@/components/ui/toast";
 import { evaluationService } from "@/lib/evaluationService";
 import { authService } from "@/lib/authService";
 import { getApiErrorMessage } from "@/lib/api";
+import { useSubmitLock } from "@/lib/useSubmitLock";
 
 interface RubricCriterion {
   key?: string;
@@ -103,6 +104,7 @@ export default function PracticalEvaluationPage({ memberId }: { memberId: string
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState<"success" | "warning">("success");
+  const { locked, run } = useSubmitLock();
 
   useEffect(() => {
     setLoading(true);
@@ -326,8 +328,8 @@ export default function PracticalEvaluationPage({ memberId }: { memberId: string
                 </div>
                 <button
                   type="button"
-                  onClick={handleScheduleReEval}
-                  disabled={!reEvalDate}
+                  onClick={() => void run(() => handleScheduleReEval())}
+                  disabled={!reEvalDate || locked}
                   className="h-10 rounded-sm border border-border-default bg-white px-4 text-sm font-medium hover:bg-surface-selected disabled:opacity-50"
                 >
                   {copy.scheduleReEval}
@@ -337,15 +339,17 @@ export default function PracticalEvaluationPage({ memberId }: { memberId: string
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={() => handleSave(false)}
-                className="rounded-sm border border-border-default bg-white px-4 py-2 text-sm font-medium hover:bg-surface-selected"
+                onClick={() => void run(() => handleSave(false))}
+                disabled={locked}
+                className="rounded-sm border border-border-default bg-white px-4 py-2 text-sm font-medium hover:bg-surface-selected disabled:opacity-50"
               >
                 {existingId && existingStatus !== "draft" ? copy.createCorrection : copy.saveDraft}
               </button>
               <button
                 type="button"
-                onClick={() => handleSave(true)}
-                className="rounded-sm bg-brand-navy px-4 py-2 text-sm font-medium text-white hover:bg-brand-sidebar"
+                onClick={() => void run(() => handleSave(true))}
+                disabled={locked}
+                className="rounded-sm bg-brand-navy px-4 py-2 text-sm font-medium text-white hover:bg-brand-sidebar disabled:cursor-wait disabled:opacity-60"
               >
                 {copy.submit}
               </button>
