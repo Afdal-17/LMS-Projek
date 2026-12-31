@@ -40,7 +40,7 @@ class CourseController extends Controller
         }
 
         if (isset($validated['mandatory'])) {
-            $query->where('is_mandatory', $validated['mandatory']);
+            $query->where('is_mandatory', filter_var($validated['mandatory'], FILTER_VALIDATE_BOOLEAN));
         }
 
         if (! empty($validated['q'])) {

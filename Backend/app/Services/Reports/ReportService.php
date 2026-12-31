@@ -106,28 +106,47 @@ class ReportService
     {
         $titleColumn = $locale === 'en' ? 'sops.title_en' : 'sops.title_id';
 
-        $query = DB::table('sop_acknowledgements')
-            ->join('employees', 'employees.id', '=', 'sop_acknowledgements.employee_id')
-            ->join('sop_versions', 'sop_versions.id', '=', 'sop_acknowledgements.sop_version_id')
+        $query = DB::table('learning_assignments')
+            ->join('employees', 'employees.id', '=', 'learning_assignments.employee_id')
+            ->join('sop_versions', 'sop_versions.id', '=', 'learning_assignments.item_id')
             ->join('sops', 'sops.id', '=', 'sop_versions.sop_id')
+            ->leftJoin('sop_acknowledgements', function ($join) {
+                $join->on('sop_acknowledgements.sop_version_id', '=', 'sop_versions.id')
+                    ->on('sop_acknowledgements.employee_id', '=', 'learning_assignments.employee_id');
+            })
+            ->where('learning_assignments.item_type', 'sop')
             ->select([
                 'sops.sop_code',
                 $titleColumn.' as sop_title',
                 'sop_versions.version_number',
                 'employees.full_name',
+                'learning_assignments.status as assignment_status',
+                'learning_assignments.due_at',
                 'sop_acknowledgements.acknowledged_at',
             ])
-            ->orderByDesc('sop_acknowledgements.acknowledged_at');
+            ->orderBy('learning_assignments.due_at');
 
-        $this->scope->apply($query, $request, 'sop_acknowledgements.employee_id');
+        $this->scope->apply($query, $request, 'learning_assignments.employee_id');
 
-        $rows = $query->get()->map(fn ($row) => [
-            $row->sop_code,
-            $row->sop_title,
-            $row->version_number,
-            $row->full_name,
-            $this->formatDate($row->acknowledged_at),
-        ])->all();
+        $statusLabels = $locale === 'en'
+            ? ['confirmed' => 'Confirmed', 'overdue' => 'Overdue', 'pending' => 'Not Confirmed']
+            : ['confirmed' => 'Terkonfirmasi', 'overdue' => 'Terlambat', 'pending' => 'Belum Dikonfirmasi'];
+
+        $rows = $query->get()->map(function ($row) use ($statusLabels) {
+            $isAck = $row->acknowledged_at !== null || $row->assignment_status === 'completed';
+            $isOverdue = ! $isAck && $row->due_at !== null && Carbon::parse($row->due_at)->isPast();
+            $status = $isAck ? $statusLabels['confirmed'] : ($isOverdue ? $statusLabels['overdue'] : $statusLabels['pending']);
+
+            return [
+                $row->sop_code,
+                $row->sop_title,
+                $row->version_number,
+                $row->full_name,
+                $status,
+                $this->formatDate($row->due_at),
+                $this->formatDate($row->acknowledged_at),
+            ];
+        })->all();
 
         return $this->result('sop-acknowledgement', $locale, $rows);
     }
@@ -148,7 +167,7 @@ class ReportService
             ->select([
                 'employees.full_name',
                 'employees.work_email',
-                DB::raw('COALESCE(NULLIF(ct.title, ""), NULLIF(ct_default.title, ""), courses.code) as course_title'),
+                DB::raw("COALESCE(NULLIF(ct.title, ''), NULLIF(ct_default.title, ''), courses.code) as course_title"),
                 'course_progress.progress_percentage',
                 'course_progress.status',
                 'course_progress.started_at',
@@ -433,7 +452,7 @@ class ReportService
                 'company-learning-overview' => ['Departemen', 'Karyawan Aktif', 'Total Penugasan', 'Selesai', 'Terlambat', 'Tingkat Penyelesaian (%)'],
                 'employee-learning-history' => ['Nama Karyawan', 'Email', 'Kursus', 'Progres (%)', 'Status Penyelesaian', 'Mulai', 'Selesai'],
                 'department-learning-completion' => ['Kode Departemen', 'Departemen', 'Total Penugasan', 'Selesai', 'Terlambat', 'Tingkat Penyelesaian (%)'],
-                'sop-acknowledgement' => ['Kode SOP', 'Judul SOP', 'Versi', 'Nama Karyawan', 'Tanggal Acknowledgement'],
+                'sop-acknowledgement' => ['Kode SOP', 'Judul SOP', 'Versi', 'Nama Karyawan', 'Status', 'Tenggat', 'Tanggal Acknowledgement'],
                 'assessment-results' => ['Nama Karyawan', 'Kode Asesmen', 'Judul Asesmen', 'Percobaan Ke-', 'Skor', 'Nilai Lulus', 'Status', 'Waktu Submit'],
                 'practical-evaluation-results' => ['Nama Karyawan', 'Evaluator', 'Rubrik', 'Hasil Akhir', 'Dipublikasikan', 'Waktu Submit'],
                 'competency-gap-analysis' => ['Nama Karyawan', 'Jabatan', 'Kompetensi', 'Level Wajib', 'Level Tercapai', 'Gap'],
@@ -445,7 +464,7 @@ class ReportService
                 'company-learning-overview' => ['Department', 'Active Employees', 'Total Assignments', 'Completed', 'Overdue', 'Completion Rate (%)'],
                 'employee-learning-history' => ['Employee Name', 'Email', 'Course', 'Progress (%)', 'Completion Status', 'Started', 'Completed'],
                 'department-learning-completion' => ['Department Code', 'Department', 'Total Assignments', 'Completed', 'Overdue', 'Completion Rate (%)'],
-                'sop-acknowledgement' => ['SOP Code', 'SOP Title', 'Version', 'Employee Name', 'Acknowledged At'],
+                'sop-acknowledgement' => ['SOP Code', 'SOP Title', 'Version', 'Employee Name', 'Status', 'Due Date', 'Acknowledged At'],
                 'assessment-results' => ['Employee Name', 'Assessment Code', 'Assessment Title', 'Attempt #', 'Score', 'Passing Grade', 'Status', 'Submitted At'],
                 'practical-evaluation-results' => ['Employee Name', 'Evaluator', 'Rubric', 'Overall Result', 'Published', 'Submitted At'],
                 'competency-gap-analysis' => ['Employee Name', 'Position', 'Competency', 'Required Level', 'Achieved Level', 'Gap'],

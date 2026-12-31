@@ -12,6 +12,7 @@ return [
         'revoked' => 'Sertifikat sudah dicabut.',
         'revoke_reason_required' => 'Alasan pencabutan wajib diisi.',
         'file_missing' => 'Berkas sertifikat belum tersedia.',
+        'self_issue' => 'Tidak dapat menerbitkan sertifikat untuk diri sendiri.',
     ],
     'sop' => [
         'not_found' => 'SOP tidak ditemukan.',

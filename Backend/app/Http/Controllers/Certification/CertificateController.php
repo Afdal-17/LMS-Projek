@@ -9,15 +9,15 @@ use App\Models\Course;
 use App\Models\Employee;
 use App\Models\LearningPath;
 use App\Services\Certification\CertificateService;
+use App\Support\Localized;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Validation\ValidationException;
 
 class CertificateController extends Controller
 {
-    public function __construct(private CertificateService $service)
-    {
-    }
+    public function __construct(private CertificateService $service) {}
 
     /**
      * GET /api/v1/certificates — daftar sesuai data scope pengguna.
@@ -56,6 +56,8 @@ class CertificateController extends Controller
 
     /**
      * POST /api/v1/certificates — penerbitan manual (admin).
+     *
+     * Penerbitan ke employee milik pengguna sendiri ditolak (separation of duties).
      */
     public function store(Request $request)
     {
@@ -65,6 +67,13 @@ class CertificateController extends Controller
             'course_id' => ['nullable', 'uuid', 'exists:courses,id'],
             'learning_path_id' => ['nullable', 'uuid', 'exists:learning_paths,id'],
         ]);
+
+        $currentEmployeeId = $request->user()?->employee?->id;
+        if ($currentEmployeeId !== null && $validated['employee_id'] === $currentEmployeeId) {
+            throw ValidationException::withMessages([
+                'employee_id' => __('api.certificate.self_issue'),
+            ]);
+        }
 
         $template = isset($validated['template_id'])
             ? CertificateTemplate::findOrFail($validated['template_id'])
@@ -112,7 +121,7 @@ class CertificateController extends Controller
                 'verification_id' => $certificate->verification_id,
                 'holder_name' => $certificate->employee?->full_name,
                 'course' => $certificate->course
-                    ? \App\Support\Localized::fromTranslations($certificate->course, 'title')
+                    ? Localized::fromTranslations($certificate->course, 'title')
                     : null,
                 'issued_at' => $certificate->issued_at?->toISOString(),
                 'expires_at' => $certificate->expires_at?->toISOString(),

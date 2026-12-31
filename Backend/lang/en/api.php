@@ -12,6 +12,7 @@ return [
         'revoked' => 'Certificate has been revoked.',
         'revoke_reason_required' => 'Revocation reason is required.',
         'file_missing' => 'Certificate file is not available yet.',
+        'self_issue' => 'Cannot issue a certificate to yourself.',
     ],
     'sop' => [
         'not_found' => 'SOP not found.',

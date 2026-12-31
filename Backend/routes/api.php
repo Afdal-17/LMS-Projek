@@ -106,6 +106,8 @@ Route::prefix('v1')->group(function () {
         ->middleware(['auth']);
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])
         ->middleware(['auth']);
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])
+        ->middleware(['auth']);
 
     // SOP Management
     Route::get('/sops', [SopController::class, 'index'])
